@@ -1,9 +1,41 @@
 --Random helper functions that don't really belong anywhere else.
 
+-- Performance optimization utilities
+local FontCache = {}
+local function GetCachedFont(fontName)
+    if not FontCache[fontName] then
+        FontCache[fontName] = LoadFont(fontName)
+    end
+    return FontCache[fontName]
+end
+
+-- Table pooling to reduce garbage collection
+local TablePool = {}
+local function GetTableFromPool()
+    if #TablePool > 0 then
+        return table.remove(TablePool)
+    end
+    return {}
+end
+
+local function ReturnTableToPool(t)
+    if t then
+        for k in pairs(t) do
+            t[k] = nil
+        end
+        table.insert(TablePool, t)
+    end
+end
+
+-- Optimized math functions
+local math_round = math.round
+local math_floor = math.floor
+local math_abs = math.abs
+
 -- check for correctness later.
 function getCommonBPM(bpms,lastBeat)
 	local BPMtable = {}
-	local curBPM = math.round(bpms[1][2])
+	local curBPM = math_round(bpms[1][2])
 	local curBeat = bpms[1][1]
 	for _,v in ipairs(bpms) do
 		if BPMtable[tostring(curBPM)] == nil then
@@ -11,7 +43,7 @@ function getCommonBPM(bpms,lastBeat)
 		else
 			BPMtable[tostring(curBPM)] = BPMtable[tostring(curBPM)] + (v[1] - curBeat)/curBPM
 		end
-		curBPM = math.round(v[2])
+		curBPM = math_round(v[2])
 		curBeat = v[1]
 	end
 
@@ -64,3 +96,86 @@ function IsUsingWideScreen()
 		return false
 	end
 end
+
+-- Export optimization utilities
+_G.FontCache = FontCache
+_G.GetCachedFont = GetCachedFont
+_G.GetTableFromPool = GetTableFromPool
+_G.ReturnTableToPool = ReturnTableToPool
+
+-- Performance monitoring utilities
+local PerformanceStats = {
+    fontCacheHits = 0,
+    fontCacheMisses = 0,
+    tablePoolHits = 0,
+    tablePoolMisses = 0,
+    startTime = os.clock()
+}
+
+function GetPerformanceStats()
+    local currentTime = os.clock()
+    local runtime = currentTime - PerformanceStats.startTime
+    
+    return {
+        runtime = runtime,
+        fontCacheHitRate = PerformanceStats.fontCacheHits / (PerformanceStats.fontCacheHits + PerformanceStats.fontCacheMisses),
+        tablePoolHitRate = PerformanceStats.tablePoolHits / (PerformanceStats.tablePoolHits + PerformanceStats.tablePoolMisses),
+        fontCacheHits = PerformanceStats.fontCacheHits,
+        fontCacheMisses = PerformanceStats.fontCacheMisses,
+        tablePoolHits = PerformanceStats.tablePoolHits,
+        tablePoolMisses = PerformanceStats.tablePoolMisses
+    }
+end
+
+function ResetPerformanceStats()
+    PerformanceStats.fontCacheHits = 0
+    PerformanceStats.fontCacheMisses = 0
+    PerformanceStats.tablePoolHits = 0
+    PerformanceStats.tablePoolMisses = 0
+    PerformanceStats.startTime = os.clock()
+end
+
+-- Enhanced font cache with hit tracking
+local function GetCachedFontWithStats(fontName)
+    if FontCache[fontName] then
+        PerformanceStats.fontCacheHits = PerformanceStats.fontCacheHits + 1
+        return FontCache[fontName]
+    else
+        PerformanceStats.fontCacheMisses = PerformanceStats.fontCacheMisses + 1
+        FontCache[fontName] = LoadFont(fontName)
+        return FontCache[fontName]
+    end
+end
+
+-- Enhanced table pool with hit tracking
+local function GetTableFromPoolWithStats()
+    if #TablePool > 0 then
+        PerformanceStats.tablePoolHits = PerformanceStats.tablePoolHits + 1
+        return table.remove(TablePool)
+    end
+    PerformanceStats.tablePoolMisses = PerformanceStats.tablePoolMisses + 1
+    return {}
+end
+
+-- Memory cleanup function
+function CleanupPerformanceCache()
+    -- Clear font cache
+    for k in pairs(FontCache) do
+        FontCache[k] = nil
+    end
+    
+    -- Clear table pool
+    for i = #TablePool, 1, -1 do
+        table.remove(TablePool, i)
+    end
+    
+    -- Force garbage collection
+    collectgarbage("collect")
+end
+
+-- Export enhanced utilities
+_G.GetCachedFontWithStats = GetCachedFontWithStats
+_G.GetTableFromPoolWithStats = GetTableFromPoolWithStats
+_G.GetPerformanceStats = GetPerformanceStats
+_G.ResetPerformanceStats = ResetPerformanceStats
+_G.CleanupPerformanceCache = CleanupPerformanceCache

@@ -1,12 +1,17 @@
 Widg = {}
 Widg.defaults = {}
-function fillNilTableFieldsFrom(table1, defaultTable)
+
+-- Use table pooling for better performance
+local function fillNilTableFieldsFrom(table1, defaultTable)
+	local pool = GetTableFromPool()
 	for key, value in pairs(defaultTable) do
 		if table1[key] == nil then
 			table1[key] = defaultTable[key]
 		end
 	end
+	ReturnTableToPool(pool)
 end
+
 function checkColor(c)
 	if type(c) == "string" then
 		if string.sub(c, 1, 1) ~= "#" then
@@ -74,7 +79,7 @@ Widg.Label = function(params)
 	local initText = params.text
 	local label
 	label =
-		LoadFont(params.name) ..
+		GetCachedFont(params.name) ..
 		{
 			Name = "Label",
 			InitCommand = function(self)
@@ -99,8 +104,6 @@ Widg.Label = function(params)
 	label.GetText = function(label, text)
 		return label.actor and label.actor:GetText() or initText
 	end
-	return label
-end
 
 Widg.defaults.rectangle = {
 	x = 0,
