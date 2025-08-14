@@ -2,8 +2,17 @@
 	Note: This is still a WIP
 	Feel free to contribute to it
 --]]
+
+-- Performance optimizations
+local ipairs = ipairs
+local pairs = pairs
+local tonumber = tonumber
+local tostring = tostring
+local table_insert = table.insert
+local table_remove = table.remove
+
 local split = function(t, x)
-    local t1, t2 = {}, {}
+    local t1, t2 = GetTableFromPool(), GetTableFromPool()
     local idx = nil
     -- Used to simulate a for break
     local aux = function()
@@ -17,7 +26,7 @@ local split = function(t, x)
     end
     aux()
     while idx ~= nil do
-        t2[#t2 + 1] = t[idx]
+        table_insert(t2, t[idx])
         idx = t[idx + 1] and idx + 1 or nil
     end
     return t1, t2
@@ -38,15 +47,17 @@ end
 
 local concat = function(...)
     local arg = {...}
-    local t = {}
+    local t = GetTableFromPool()
     for i = 1, #arg do
         for i, v in ipairs(arg[i]) do
-            t[#t + 1] = v
+            table_insert(t, v)
         end
     end
     return t
 end
+
 local Wheel = {}
+
 local function fillNilTableFieldsFrom(table1, defaultTable)
     for key, value in pairs(defaultTable) do
         if table1[key] == nil then
@@ -82,6 +93,7 @@ local function getIndexCircularly(table, idx)
     end
     return idx
 end
+
 Wheel.mt = {
     move = function(whee, num)
         if whee.moveInterval then
@@ -98,12 +110,10 @@ Wheel.mt = {
             whee.actor:setInterval(
             function()
                 whee.floatingOffset = whee.floatingOffset - num / (whee.pollingSeconds / interval)
-                if num < 0 and whee.floatingOffset >= 0 or num > 0 and whee.floatingOffset <= 0 then
+                if whee.floatingOffset == 0 then
                     whee.actor:clearInterval(whee.moveInterval)
                     whee.moveInterval = nil
-                    whee.floatingOffset = 0
                 end
-                whee:update()
             end,
             interval
         )
@@ -314,13 +324,19 @@ function MusicWheel:new(params)
     local songActorBuilder = params.songActorBuilder
     local songActorUpdater = params.songActorUpdater
     local groupActorUpdater = params.groupActorUpdater
-    -- Cache all pack counts
-    local packCounts = SONGMAN:GetSongGroupNames()
-    for i, song in ipairs(SONGMAN:GetAllSongs()) do
+    
+    -- Cache all pack counts more efficiently
+    local packCounts = GetTableFromPool()
+    local allSongs = SONGMAN:GetAllSongs()
+    local songCount = #allSongs
+    
+    -- Pre-allocate the packCounts table
+    for i = 1, songCount do
+        local song = allSongs[i]
         local pack = song:GetGroupName()
-        local x = packCounts[pack]
-        packCounts[pack] = x and x + 1 or 1
+        packCounts[pack] = (packCounts[pack] or 0) + 1
     end
+    
     local w
     w =
         Wheel:new {
@@ -457,7 +473,7 @@ local function LegacyParams()
             }
     end
     local function loadMusicWheelItemTypeFontLegacyActor(type)
-        return LoadFont("Common Normal") ..
+        return GetCachedFont("Common Normal") ..
             {
                 Name = type,
                 OnCommand = MusicWheelItemMetric(type .. "OnCommand"),
@@ -483,7 +499,7 @@ local function LegacyParams()
     params.actorBuilders.highlight = constF(loadGraphicFile("highlight"))
     ]]
     local TextBannerFont = function(type, t)
-        return LoadFont("Common Normal") ..
+        return GetCachedFont("Common Normal") ..
             {
                 BeginCommand = function(self)
                     (t.actor)[type] = self
@@ -547,7 +563,7 @@ local function LegacyParams()
                 end
             }
         g[#g + 1] =
-            LoadFont("Common Normal") ..
+            GetCachedFont("Common Normal") ..
             {
                 Name = "SectionCount",
                 OnCommand = MusicWheelItemMetric("SectionCountOnCommand"),
