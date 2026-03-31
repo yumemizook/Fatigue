@@ -120,7 +120,7 @@ t[#t+1] = Def.ActorFrame{
 			self:queuecommand("Set")
 		end,
 		SetCommand=function(self)
-			self:settext("Scroll Speed")
+			self:settext(THEME:GetString("OptionNames", "ScrollSpeed"))
 		end,
 		PlayerJoinedMessageCommand=function(self)
 			self:queuecommand("Set")

@@ -62,108 +62,17 @@ local Tips = {
 }
 
 
--- what too much Alphamaxnova1 and FormulaOneForAll does to a 14-year-old, have fun changing this setting back to tips
 local Phrases = {
-"\"Pronto? Valteri?\" Hello? \"sBinala\"", -- iconic-ish line but i probably cant use the letter B in a box emoji asjasjasjash
-"Hey b0ss, it me, V e r s t h a p p e n i n g",
-"Austria 2019", -- oh god oh fuckj
-"Daniel is that you?", -- Vettel crashed into Max, now insert F1 theme OST here
-"Well...my job here is done; Binotto can i pit now?",
-"Lmao No",
-"I know this is a strange request... but i need you to turn right at the first left corner you can find",
-"it's all part of the great Ferrari™ Master Plan™",
-"No [But with a sarcastic accent]",
-"[Random Italian Cussing]", -- GioGio when he realized that that was sarcasm
-"No, I want my goddamn drink", -- No Kimi you will not have the drink
-"The first one to get out gets a free seat at Mercedes™",
-"Ah! You fell for it!", -- idontcare™ masterplan
-"What the fak",
-"And now, The sBin is Near, And so i face, The final Spin™, I'll state my case, Of which i'm, Oh Wait that's Stroll",
-"Hon Hon What the Fackguette", -- lmao ocon
-"It's hammer time",
-"Holy Shit what the fuck was that",
-"Nah Bruh, Imma head out", -- Vettel
-"Hon Hon who is talkuaguette?", -- Renault mechanic im too lazy to look up the name of
-"Force yourself into his back... And penetrate with maximum friction", -- kinda gay innit
-"Invade Finland™", --Putin himself
-"You've been hit by, you've been hit by ROMAIN GROSJEAN",
-"There's an angry orange guy behind me", -- Vettel
-"It's undercut time!",
-"Yo what the fuck is going on here", -- Leglerg didn't understand
-"Yo Wait a minute, I'm first", -- Giovinazzi, but that's illegal
-"Let Leglerg by",
-"LET ME FUCKING PASS FOR FUCK SAKE, I'VE BEEN WINNING A LOT OF FUCKING GRAND PRIX BY NOW IF YOU WERE AS SMART AND A GOOD TEAMMATE, BUT GUESS WHAT RIGHT NOW YOU'RE SHOWING ME THE EXACT OPPOSITE",
-"This has turned into a diffucult situation",
-"\"This is Romain Grosjean to Gunther Steiner\", \"I think i've lost control\", \"And i think i'm gonna cra-\" *BOOM*", -- Grossjean not Gross Jean but maybe Grosjean
-"Alright, it's time to switch to plan *H*",
-"No, I just thought it was funny",
-"If you turn your engine off... You'll get a free V12!",
-"SBinnhahutzen", -- Plan H itself
-"Oh wait, what is this Ace Combat reference i am hearing?",
-"This is what V12 was for", -- Vettel
-"ok, listen to me, From now on you'll refer to me as Sharl LeDevil \"Sharl Lmao\"",
-"Alright, it's showtime",
-"B0ss, did you see that? \"No, i didn't\"",
-"Albn can you replicate that?", -- yEs
-"What the bloody hell was that?",
-"Opposite of nice",
-"When everything goes in the wrong way, we keep our head down and look forward because nothing can stop us when-", --Inspirationaln't quote from Versthappening
-"Buenos dias fuckboi",
-"You know what? Fuck this shit",
-"What the hell do you want now?",
-"Debris, front wings, Bananas, And Ferrari hopes and dreams of winning a championship", --what Leglerg was throwing at Jahmilton
-"[Lmaos in german]",
-"Hamilton went full アニメ and he's chasing me down", -- Vettel
-"Sorry no entiendo el pizza",
-"do el sBinadero", -- just take it as SBinnotto telling Checo to sBin
-"Ay caramba!",
-"Oh fuck my mirror! Oh fuck a turn!",
-"\"We need to box now, box! confirm!\"",
-"This time we very fast, All thanks to the Farrari Master Engine™",
-"suBra engine",
-"Run sBin.exe", -- access denied
-"/sudo sBin", -- summons sBinnotto himself
-"Bitch i might be", -- Verstappen admitting that he got caught speeding under yellow
-"Good cause we ain't with you lmao",
-"Max, is everything alrightn't?", --yeshn't
-"I don't see the problem",
-"Team! If the car is missing a tire? what do we do? \"What the fuck is a Tire?\"",
-"What do you mean with I Don't Fucking Know?",
-"Ask Cyril",
-"The Super-Ultra-powerful brake system™",
-"Quieres?",
-"OwO what's this?",
-"sBignichangas, with extra vodka",
-"Oh no™",
-"gEsUs ChRiSt", -- Now that's a lotta damage
-"4 | LEC    +40.417",
-"You lost Valteri, the Race, the Championship, everything",
-"Get those beefy mediums ready! I gotta catch this one nasty british boi",
-"Why do i hear boss music?",
-"Brake Check",
-"Hippity Hoppity Your corner is now my property",
-"Boss! Problem! \"Problem?\" Problem!",
-"No tyre, Car Slow", -- Box! New tyre, Car Fast
-"Ocon? Is that you? A G A I N ?",
-"I need more P O W E R",
-"A small price to pay for some power",
-"Lewis can you... you know... maybe fucking move?",
-"tHiS iS wHeRe ThE fUn BeGinS",
-"Hey champ? You know what this is? It's your ass I've been staring at it for the past 5 laps",
-"Time for the ultiumate Ferrari Technique! SBinnatimus Prime!",
-"Oh Christ on a Bike!",
-"Change the podium, my final message. Goodb ye",
-"Don't dare insult me, I can ruin your life as well",
-"For the last time, Vettel did not hit him, it's not true",
-"Boi i sure do love planning pit stops at unconventional times with a strategy that surely won't give us problems later on during the race",
-"\"Vettel, why are you here? We never asked you to pit\" Well, i never asked for your opinion too",
+-- will add them back later
+  "have you tried turning it off and on?"
 }
 
 --tip
 
 function getRandomQuotes(tipType)
     if tipType == 2 then
-        return "TIP: "..Tips[math.random(#Tips)]
+        local index = math.random(#Tips)
+        return THEME:GetString("Tips", "Prefix") .. THEME:GetString("Tips", "Tip" .. index)
     elseif tipType == 3 then
         return Phrases[math.random(#Phrases)]
     else

@@ -327,12 +327,21 @@ if targetTrackerMode == 0 then -- going for set goals
 				self:settextf("")
 			end,
 			SpottedOffsetCommand = function(self)
-				if tDiff >= 0 then
-					diffuse(self, positive)
-				else
-					diffuse(self, negative)
+				if pbtarget then
+					if tDiff >= 0 then
+						diffuse(self, color("#00ff00"))
+					else
+						diffuse(self, negative)
+					end
+					self:settextf("%5.2f (%5.2f%%)", tDiff, pbtarget * 100)
+				else			
+					if tDiff >= 0 then
+						diffuse(self, positive)
+					else
+						diffuse(self, negative)
+					end
+					self:settextf("%5.2f (%5.2f%%)", tDiff, target)
 				end
-				self:settextf("%5.2f (%5.2f%%)", tDiff, target)
 			end
 		}
 else -- going for PB
@@ -465,11 +474,19 @@ local mT =
 					self:settextf("%5.2fms", 0)
 				end,
 				SpottedOffsetCommand = function(self)
-					self:settextf("%5.2fms", curMeanSum / curMeanCount)
+					if curMeanCount > 0 then
+						self:settextf("%5.2fms", curMeanSum / curMeanCount)
+					else
+						self:settext("0.00ms")
+					end
 				end
 			},
 		MovableBorder(100, 13, 1, 0, 0)
 	}
+
+if enabledDisplayMean then
+	t[#t + 1] = mT
+end
 
 --[[~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 														    	**Player ErrorBar**

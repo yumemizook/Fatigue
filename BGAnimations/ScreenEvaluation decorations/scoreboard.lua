@@ -15,9 +15,7 @@ local scoreIndex
 local score
 local pss
 local player = GAMESTATE:GetEnabledPlayers()[1]
-local showScoreboardOnSimple = themeConfig:get_data().global.ShowScoreboardOnSimple
-local newScoreboardInitialLocalIndex = scoreIndex
-local newScoreboardInitialLocalIndex2 = scoreIndex -- dont ask about this please i dont want to explain myself
+
 
 pss = STATSMAN:GetCurStageStats():GetPlayerStageStats()
 profile = GetPlayerOrMachineProfile(player)
@@ -36,7 +34,7 @@ local function movePage(n)
 		curPage = ((curPage+n+maxPages-1) % maxPages+1)
 	end
 	MESSAGEMAN:Broadcast("UpdatePage")
-end	
+end
 
 local function scoreboardInput(event)
 	if event.type == "InputEventType_FirstPress" then
@@ -214,9 +212,9 @@ local function scoreitem(pn,index,scoreIndex,drawindex)
 			end
 		},
 
-		--%score
+		--grade and %score
 		LoadFont("Common normal")..{
-			Name="score",
+			Name="grade",
 			InitCommand=function(self)
 				self:xy(frameX+10,frameY+11+(drawindex*spacing)):zoom(0.35):halign(0):maxwidth((frameWidth-15)/0.35)
 			end,
@@ -226,29 +224,19 @@ local function scoreitem(pn,index,scoreIndex,drawindex)
 			SetCommand = function(self)
 				if hsTable[index] ~= nil then
 					local pscore = hsTable[index]:GetWifeScore()
-					self:diffuse(getGradeColor(hsTable[index]:GetWifeGrade()))
-					self:settextf("%.4f%%",math.floor((pscore)*1000000)/10000) 
+					-- GetWifeScore returns 0 for failed scores, fall back to rescore
+					if pscore == 0 then
+						local ok, rescore = pcall(function()
+							local rescoretable = getRescoreElements(hsTable[index])
+							return getRescoredWife3Judge(3, GetTimingDifficulty(), rescoretable) / 100
+						end)
+						if ok and rescore and rescore ~= 0 then pscore = rescore end
+					end
+					self:diffuse(color(colorConfig:get_data().evaluation.ScoreBoardText))
+					self:settextf("%s %.2f%% (x%d)",(getGradeStrings(hsTable[index]:GetWifeGrade())),math.floor((pscore)*10000)/100,hsTable[index]:GetMaxCombo()) 
 				end
 			end
 		},
-
-				--grade
-				LoadFont("Common normal")..{
-					Name="grade",
-					InitCommand=function(self)
-						self:xy(frameX+250,frameY+11+(drawindex*spacing)):zoom(0.7):halign(1):maxwidth((frameWidth-15)/0.35)
-					end,
-					BeginCommand=function(self)
-						self:playcommand("Set")
-					end,
-					SetCommand = function(self)
-						if hsTable[index] ~= nil then
-							local pscore = hsTable[index]:GetWifeScore()
-							self:diffuse(getGradeColor(hsTable[index]:GetWifeGrade()))
-							self:settextf("%s",(getGradeStrings(hsTable[index]:GetWifeGrade()))) 
-						end
-					end
-				},
 
 		--mods
 		LoadFont("Common normal")..{
@@ -298,16 +286,15 @@ local function scoreitem(pn,index,scoreIndex,drawindex)
 			SetCommand = function(self)
 				if hsTable[index] ~= nil then
 					if #hsTable >= 1 and index>= 1 then
-						self:settextf("%d / %d / %d / %d / %d / %d (%dx)",
+						self:settextf("%d / %d / %d / %d / %d / %d",
 							hsTable[index]:GetTapNoteScore("TapNoteScore_W1"),
 							hsTable[index]:GetTapNoteScore("TapNoteScore_W2"),
 							hsTable[index]:GetTapNoteScore("TapNoteScore_W3"),
 							hsTable[index]:GetTapNoteScore("TapNoteScore_W4"),
 							hsTable[index]:GetTapNoteScore("TapNoteScore_W5"),
-							hsTable[index]:GetTapNoteScore("TapNoteScore_Miss"),
-							hsTable[index]:GetMaxCombo())
+							hsTable[index]:GetTapNoteScore("TapNoteScore_Miss"))
 					end
-					self:diffuse(color("#FFFFFF"))
+					self:diffuse(color(colorConfig:get_data().evaluation.ScoreBoardText))
 				end
 			end
 		},
@@ -360,15 +347,15 @@ t[#t+1] = LoadFont("Common normal")..{
 		local text = ""
 		if scoreIndex ~= 0 then
 			if themeConfig:get_data().global.RateSort then
-				text = string.format("Rate %s - Rank %d/%d",getRate(score),scoreIndex,(#hsTable))
+				text = string.format(THEME:GetString("Evaluation", "EvaluationRateRank"), getRate(score), scoreIndex, (#hsTable))
 			else
-				text = string.format("Rank %d/%d",scoreIndex,(#hsTable))
+				text = string.format(THEME:GetString("Evaluation", "EvaluationRank"), scoreIndex, (#hsTable))
 			end
 		else
 			if themeConfig:get_data().global.RateSort then
-				text = string.format("Rate %s - Out of rank",getRate(score))
+				text = string.format(THEME:GetString("Evaluation", "EvaluationRateOutOfRank"), getRate(score))
 			else
-				text = "Out of rank"
+				text = THEME:GetString("Evaluation", "EvaluationOutOfRank")
 			end
 		end
 		self:settext(text)

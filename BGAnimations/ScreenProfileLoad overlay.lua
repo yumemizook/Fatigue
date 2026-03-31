@@ -12,7 +12,7 @@ t[#t+1] = Def.Quad{
 }
 
 t[#t+1] = LoadFont("Common Normal")..{
-	Text=ScreenString("Loading Profiles"),
+	Text=THEME:GetString("Common", "LoadingProfiles"),
 	InitCommand = function(self)
 		self:Center()
 		self:zoom(0.5)

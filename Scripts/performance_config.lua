@@ -29,7 +29,7 @@ local PerformanceConfig = {
 
 -- Performance optimization functions
 local function ApplyPerformanceSettings()
-    if PerformanceConfig.EnableFontCache then
+    if PerformanceConfig.EnableFontCache and FontCache then
         -- Limit font cache size
         local fontCount = 0
         for _ in pairs(FontCache) do
@@ -41,7 +41,7 @@ local function ApplyPerformanceSettings()
         end
     end
     
-    if PerformanceConfig.EnableTablePool then
+    if PerformanceConfig.EnableTablePool and TablePool then
         -- Limit table pool size
         while #TablePool > PerformanceConfig.MaxTablePoolSize do
             table.remove(TablePool)

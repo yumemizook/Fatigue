@@ -85,7 +85,13 @@ t[#t+1] = LoadFont("Common Bold")..{
 		self:queuecommand('Set')
 	end,
 	SetCommand = function(self)
-		self:settextf("%s", onlineStatus)
+		local onlineStatusText = onlineStatus
+		if onlineStatus == "Online" then
+			onlineStatusText = THEME:GetString("ProfileScreen", "Online")
+		elseif onlineStatus == "Local" then
+			onlineStatusText = THEME:GetString("ProfileScreen", "Local")
+		end
+		self:settext(onlineStatusText)
 	end,
 	LogOutMessageCommand = function(self)
 		toggleOnlineStatus("Local")
@@ -122,8 +128,8 @@ t[#t+1] = quadButton(3)..{
 			DLMAN:Login(user, pass)
 		end
 
-		easyInputStringWithFunction("Password:", 255, true, password)
-		easyInputStringWithFunction("Username:", 255, false, username)
+		easyInputStringWithFunction(THEME:GetString("ProfileScreen", "Password") .. ":", 255, true, password)
+		easyInputStringWithFunction(THEME:GetString("ProfileScreen", "Username") .. ":", 255, false, username)
 	end,
 
 	-- Save config upon successful login
@@ -133,12 +139,12 @@ t[#t+1] = quadButton(3)..{
 		playerConfig:get_data(pn_to_profile_slot(pn)).Password = DLMAN:GetToken()
 		playerConfig:set_dirty(pn_to_profile_slot(pn))
 		playerConfig:save(pn_to_profile_slot(pn))
-		SCREENMAN:SystemMessage("Login Successful!")
+		SCREENMAN:SystemMessage(THEME:GetString("ProfileScreen", "LoginSuccessful"))
 	end,
 
 	-- Do nothing on failed login
 	LoginFailedMessageCommand = function(self)
-		SCREENMAN:SystemMessage("Login Failed!")
+		SCREENMAN:SystemMessage(THEME:GetString("ProfileScreen", "LoginFailed"))
 	end,
 
 	-- delete config upon logout
@@ -152,7 +158,7 @@ t[#t+1] = quadButton(3)..{
 
 	LogOutMessageCommand=function(self)
 		self:diffuse(color(colorConfig:get_data().main.enabled)):diffusealpha(0.8)
-		SCREENMAN:SystemMessage("Logged Out!")
+		SCREENMAN:SystemMessage(THEME:GetString("ProfileScreen", "LoggedOut"))
 	end,
 
 	MouseDownCommand = function(self)
@@ -175,18 +181,18 @@ t[#t+1] = LoadFont("Common Bold")..{
 		self:zoom(0.4)
 		self:diffuse(color(colorConfig:get_data().selectMusic.TabContentText))
 		if DLMAN:IsLoggedIn() then
-			self:settext("Logout")
+			self:settext(THEME:GetString("ProfileScreen", "Logout"))
 		else
-			self:settext("Login")
+			self:settext(THEME:GetString("ProfileScreen", "Login"))
 		end
 	end,
 
 	LoginMessageCommand = function(self)
-		self:settext("Logout")
+		self:settext(THEME:GetString("ProfileScreen", "Logout"))
 	end,
 
 	LogOutMessageCommand=function(self)
-		self:settext("Login")
+		self:settext(THEME:GetString("ProfileScreen", "Login"))
 	end,
 
 }

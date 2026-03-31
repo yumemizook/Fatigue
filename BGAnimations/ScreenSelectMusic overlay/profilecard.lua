@@ -216,14 +216,16 @@ local function generalFrame(pn)
 				rating = DLMAN:GetSkillsetRating("Overall")
 				localrating = profile[pn]:GetPlayerRating()
 
-				self:settextf("Skill Rating: %0.2f  (%0.2f #%d Online)", localrating, rating, rank)
-				self:AddAttribute(#"Skill Rating:", {Length = 7, Zoom =0.3 ,Diffuse = getMSDColor(localrating)})
-				self:AddAttribute(#"Skill Rating: 00.00  ", {Length = -1, Zoom =0.3 ,Diffuse = getMSDColor(rating)})
+				local skillRatingLabel = THEME:GetString("ProfileCard", "SkillRating") .. ":"
+				self:settextf("%s %0.2f  (%0.2f #%d Online)", skillRatingLabel, localrating, rating, rank)
+				self:AddAttribute(#skillRatingLabel, {Length = 7, Zoom =0.3 ,Diffuse = getMSDColor(localrating)})
+				self:AddAttribute(#skillRatingLabel + 8, {Length = -1, Zoom =0.3 ,Diffuse = getMSDColor(rating)})
 			else
 				if profile[pn] ~= nil then
 					localrating = profile[pn]:GetPlayerRating()
-					self:settextf("Skill Rating: %0.2f",localrating)
-					self:AddAttribute(#"Skill Rating:", {Length = -1, Zoom =0.3 ,Diffuse = getMSDColor(localrating)})
+					local skillRatingLabel = THEME:GetString("ProfileCard", "SkillRating") .. ":"
+					self:settextf("%s %0.2f", skillRatingLabel, localrating)
+					self:AddAttribute(#skillRatingLabel, {Length = -1, Zoom =0.3 ,Diffuse = getMSDColor(localrating)})
 				end
 
 			end
@@ -249,7 +251,8 @@ local function generalFrame(pn)
 				local level = getLevel(getProfileExp(pn))
 				local currentExp = getProfileExp(pn) - getLvExp(level)
 				local nextExp = getNextLvExp(level)
-				self:settextf("Lv.%d (%d/%d)",level, currentExp, nextExp)
+				local levelLabel = THEME:GetString("ProfileCard", "Level")
+				self:settextf("%s.%d (%d/%d)", levelLabel, level, currentExp, nextExp)
 			end
 		end,
 		BeginCommand = function(self) self:queuecommand('Set') end,
@@ -266,9 +269,9 @@ local function generalFrame(pn)
 		end,
 		SetCommand = function(self)
 			if getScoreDate(topScore[pn]) == "" then
-				self:settext("Never played, maybe check other rates?")
+				self:settext(THEME:GetString("ProfileCard", "NeverPlayed"))
 			else
-				self:settext("Date Achieved: "..getScoreDate(topScore[pn]))
+				self:settext(THEME:GetString("ProfileCard", "DateAchieved") .. ": " .. getScoreDate(topScore[pn]))
 			end
 		end,
 		BeginCommand = function(self) self:queuecommand('Set') end
@@ -298,7 +301,12 @@ local function generalFrame(pn)
 			
 
 				stype = ToEnumShortString(steps[pn]:GetStepsType()):gsub("%_"," ")
-				self:settextf("Notes:%s\nHolds:%s\nRolls:%s\nMines:%s\nLifts:%s",notes,holds,rolls,mines,lifts)
+				self:settextf("%s:%s\n%s:%s\n%s:%s\n%s:%s\n%s:%s",
+					THEME:GetString("ProfileCard", "Notes"), notes,
+					THEME:GetString("ProfileCard", "Holds"), holds,
+					THEME:GetString("ProfileCard", "Rolls"), rolls,
+					THEME:GetString("ProfileCard", "Mines"), mines,
+					THEME:GetString("ProfileCard", "Lifts"), lifts)
 			else
 				self:settext("")
 			end
@@ -373,10 +381,10 @@ local function generalFrame(pn)
 
 				local meter = math.floor(steps[pn]:GetMSD(getCurRateValue(),1))
 				if meter == 0 then
-					self:settext("Default")
+					self:settext(THEME:GetString("SongInfo", "Default"))
 					self:diffuse(color(colorConfig:get_data().main.disabled))
 				else
-					self:settext("MSD")
+					self:settext(THEME:GetString("SongInfo", "MSD"))
 					self:diffuse(color(colorConfig:get_data().main.enabled))
 				end
 			else
@@ -542,7 +550,7 @@ local function generalFrame(pn)
 			local score = getBestMaxCombo(pn,0, getCurRate())
 			local maxCombo = 0
 			maxCombo = getScoreMaxCombo(score)
-			self:settextf("Max Combo: %d",maxCombo)
+			self:settextf("%s: %d", THEME:GetString("ProfileCard", "MaxCombo"), maxCombo)
 		end,
 		BeginCommand = function(self) self:queuecommand('Set') end
 	}
@@ -555,6 +563,10 @@ local function generalFrame(pn)
 		end,
 		SetCommand = function(self)
 			local displayScore = GetDisplayScore()
+			if displayScore == nil then
+				self:settext("")
+				return
+			end
 			local jgMaStr = tostring(displayScore:GetTapNoteScore("TapNoteScore_W1"))
 			local jgPStr = tostring(displayScore:GetTapNoteScore("TapNoteScore_W2"))
 			local jgGrStr = tostring(displayScore:GetTapNoteScore("TapNoteScore_W3"))
@@ -576,9 +588,9 @@ local function generalFrame(pn)
 		SetCommand = function(self)
 			local score = getBestMissCount(pn, 0, getCurRate())
 			if score ~= nil then
-				self:settext("CB: "..getScoreComboBreaks(score))
+				self:settext(THEME:GetString("ProfileCard", "CB") .. ": " .. getScoreComboBreaks(score))
 			else
-				self:settext("CB: -?-")
+				self:settext(THEME:GetString("ProfileCard", "CB") .. ": -?-")
 			end
 		end,
 		BeginCommand = function(self) self:queuecommand('Set') end

@@ -348,6 +348,13 @@ function byGrade(grade)
 end
 
 -- Colorized stuff
+function byMSD(x)
+	if x then
+		return HSV(math.max(95 - (x / 40) * 150, -50), 0.9, 0.9)
+	end
+	return HSV(0, 0.9, 0.9)
+end
+
 function byMusicLength(x)
 	if x then
 		x = math.min(x, 600)

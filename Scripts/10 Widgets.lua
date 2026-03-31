@@ -104,6 +104,8 @@ Widg.Label = function(params)
 	label.GetText = function(label, text)
 		return label.actor and label.actor:GetText() or initText
 	end
+	return label
+end
 
 Widg.defaults.rectangle = {
 	x = 0,

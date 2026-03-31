@@ -137,7 +137,15 @@ t[#t+1] = LoadActor("../_mouse", "ScreenSelectMusic")
 -- Filtering contains: filters, tags
 -- Downloads contains: Downloads, Bundles
 -- Random Song: left click for any song, right click for just a song in this pack
-local tab = TAB:new({"Profile", "Song Info", "Group Info", "Filtering", "Downloads", "Playlists", "Random Song"})
+local tab = TAB:new({
+	THEME:GetString("TabNames", "Profile"),
+	THEME:GetString("TabNames", "SongInfo"),
+	THEME:GetString("TabNames", "GroupInfo"),
+	THEME:GetString("TabNames", "Filtering"),
+	THEME:GetString("TabNames", "Downloads"),
+	THEME:GetString("TabNames", "Playlists"),
+	THEME:GetString("TabNames", "RandomSong")
+})
 t[#t+1] = tab:makeTabActors() .. {
 	OnCommand = function(self)
 		self:y(SCREEN_HEIGHT+tab.height/2)
@@ -157,22 +165,22 @@ t[#t+1] = tab:makeTabActors() .. {
 			MESSAGEMAN:Broadcast("EndSearch")
 			SCREENMAN:set_input_redirected(PLAYER_1, false)
 		end
-		if params.name == "Profile" then
+		if params.name == THEME:GetString("TabNames", "Profile") then
 			SCREENMAN:AddNewScreenToTop("ScreenPlayerProfile")
-		elseif params.name == "Song Info" then
+		elseif params.name == THEME:GetString("TabNames", "SongInfo") then
 			if GAMESTATE:GetCurrentSong() then
 				SCREENMAN:AddNewScreenToTop("ScreenMusicInfo")
 			end
-		elseif params.name == "Group Info" then
+		elseif params.name == THEME:GetString("TabNames", "GroupInfo") then
 			SCREENMAN:AddNewScreenToTop("ScreenGroupInfo")
-		elseif params.name == "Downloads" then
+		elseif params.name == THEME:GetString("TabNames", "Downloads") then
 			SCREENMAN:AddNewScreenToTop("ScreenDownload")
-		elseif params.name == "Filtering" then
+		elseif params.name == THEME:GetString("TabNames", "Filtering") then
 			GHETTOGAMESTATE:setMusicWheel(top)
 			SCREENMAN:AddNewScreenToTop("ScreenFiltering")
-		elseif params.name == "Playlists" then
+		elseif params.name == THEME:GetString("TabNames", "Playlists") then
 			SCREENMAN:AddNewScreenToTop("ScreenPlaylistInfo")
-		elseif params.name == "Random Song" then
+		elseif params.name == THEME:GetString("TabNames", "RandomSong") then
 			if params.params.button == "DeviceButton_left mouse button" then
 				-- random all songs
 				local s = wheel:GetSongs()

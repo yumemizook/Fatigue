@@ -1,10 +1,18 @@
 local t = Def.ActorFrame {}
 local inMulti = Var("LoadingScreen") == "ScreenNetEvaluation"
+local pn = GAMESTATE:GetEnabledPlayers()[1]
 local steps = GAMESTATE:GetCurrentSteps()
 local notes = steps:GetRadarValues(pn):GetValue("RadarCategory_Notes")
-local pn = GAMESTATE:GetEnabledPlayers()[1]
-
-local clearType = getClearType(pn,steps,curScore)
+local pss = STATSMAN:GetCurStageStats():GetPlayerStageStats()
+local score = SCOREMAN:GetMostRecentScore()
+if not score then
+	score = SCOREMAN:GetTempReplayScore()
+end
+if not score and pss then
+	score = pss:GetHighScore()
+end
+local rate = getCurRate()
+local clearType = getClearType(pn,steps,score)
 
 if GAMESTATE:GetNumPlayersEnabled() == 1 then
 	if inMulti then
@@ -21,7 +29,6 @@ end
 ]]
 
 	local hsTable = getScoreTable(pn, rate)
-	local pss = STATSMAN:GetCurStageStats():GetPlayerStageStats()
 	local profile = PROFILEMAN:GetProfile(pn)
 	local index
 	if hsTable == nil then
@@ -31,7 +38,6 @@ end
 	end
 	local recScore = getBestScore(pn, index, rate, true)
 	local curScore = pss:GetHighScore()
-	local clearType = getClearType(pn,steps,curScore)
 local translated_info = {
 	CCOn = THEME:GetString("ScreenEvaluation", "ChordCohesionOn"),
 	MAPARatio = THEME:GetString("ScreenEvaluation", "MAPARatio")
@@ -174,38 +180,93 @@ local function getRescoreElements(score)
 	o["holdsHit"] = gatherRadarValue("RadarCategory_Holds", score) + gatherRadarValue("RadarCategory_Rolls", score)
 	o["holdsMissed"] = o["totalHolds"] - o["holdsHit"]
     o["minesHit"] = pss:GetRadarPossible():GetValue("RadarCategory_Mines") - gatherRadarValue("RadarCategory_Mines", score)
-	o["totalTaps"] = totalTaps
+	o["totalTaps"] = notes
 	return o
 end
 local lastSnapshot = nil
 
 local function scoreBoard(pn, position)
+	-- Re-fetch score and pss fresh - the file-scope references may be garbage collected userdata.
+	pss = STATSMAN:GetCurStageStats():GetPlayerStageStats()
+	score = SCOREMAN:GetMostRecentScore()
+	if not score then score = SCOREMAN:GetTempReplayScore() end
+	if not score and pss then score = pss:GetHighScore() end
+
+	-- Re-add hsTable/index needed for scoreboard displays
+	local hsTable = getScoreTable(pn, rate) or {}
+	local index = 1
+	if #hsTable > 0 and pss then
+		local ok, idx = pcall(function() return getHighScoreIndex(hsTable, pss:GetHighScore()) end)
+		if ok and idx then index = idx end
+	end
+
 	local dvtTmp = {}
 	local tvt = {}
 	dvt = {}
+	tapNoteTypes = {}
 	totalTaps = 0
 
-	local function setupNewScoreData(score)
-		local replay = REPLAYS:GetActiveReplay()
-		local dvtTmp = usingCustomWindows and replay:GetOffsetVector() or score:GetOffsetVector()
-		local tvt = usingCustomWindows and replay:GetTapNoteTypeVector() or score:GetTapNoteTypeVector()
-		-- if available, filter out non taps from the deviation list
-		-- (hitting mines directly without filtering would make them appear here)
-		if tvt ~= nil and #tvt > 0 then
-			dvt = {}
-			for i, d in ipairs(dvtTmp) do
-				local ty = tvt[i]
-				if ty == "TapNoteType_Tap" or ty == "TapNoteType_HoldHead" or ty == "TapNoteType_Lift" then
-					dvt[#dvt+1] = d
+	local function setupNewScoreData(scoreIn)
+		local ok = pcall(function()
+			local curScore = scoreIn
+			if not curScore and pss then curScore = pss:GetHighScore() end
+
+			local replay = REPLAYS:GetActiveReplay()
+			local loaded = false
+			if replay then
+				local ok1, rOffset = pcall(function() return replay:GetOffsetVector() end)
+				local ok2, rType = pcall(function() return replay:GetTapNoteTypeVector() end)
+				if ok1 and ok2 and rOffset and rType then
+					dvtTmp = rOffset
+					tvt = rType
+					loaded = true
 				end
 			end
-		else
-			dvt = dvtTmp
-		end
+			
+			if not loaded and curScore then
+				local ok1, sOffset = pcall(function() return curScore:GetOffsetVector() end)
+				local ok2, sType = pcall(function() return curScore:GetTapNoteTypeVector() end)
+				if ok1 and sOffset then dvtTmp = sOffset end
+				if ok2 and sType then tvt = sType end
+			end
 
-		totalTaps = 0
-		for k, v in ipairs(judges) do
-			totalTaps = totalTaps + score:GetTapNoteScore(v)
+			if (not dvtTmp or #dvtTmp == 0) and pss then
+				local ok1, pOffset = pcall(function() return pss:GetOffsetVector() end)
+				local ok2, pType = pcall(function() return pss:GetTapNoteTypeVector() end)
+				if ok1 and pOffset then dvtTmp = pOffset end
+				if ok2 and pType then tvt = pType end
+			end
+
+			if not dvtTmp then dvtTmp = {} end
+			if not tvt then tvt = {} end
+
+			-- filter out non taps from the deviation list
+			if tvt ~= nil and #tvt > 0 then
+				dvt = {}
+				tapNoteTypes = {}
+				for i, d in ipairs(dvtTmp) do
+					local ty = tvt[i]
+					if ty == "TapNoteType_Tap" or ty == "TapNoteType_HoldHead" or ty == "TapNoteType_Lift" then
+						dvt[#dvt+1] = d
+						tapNoteTypes[#tapNoteTypes+1] = ty
+					end
+				end
+			else
+				dvt = dvtTmp
+				tapNoteTypes = {}
+			end
+
+			if curScore then
+				totalTaps = 0
+				for k, v in ipairs(judges) do
+					totalTaps = totalTaps + curScore:GetTapNoteScore(v)
+				end
+			elseif pss then
+				totalTaps = pss:GetTotalTaps() or 0
+			end
+		end)
+		if not ok then
+			if not dvt or type(dvt) ~= "table" then dvt = {} end
 		end
 	end
 	setupNewScoreData(score)
@@ -273,14 +334,17 @@ local function scoreBoard(pn, position)
 			-- (hitting mines directly without filtering would make them appear here)
 			if tvt ~= nil and #tvt > 0 then
 				dvt = {}
+				tapNoteTypes = {}
 				for i, d in ipairs(dvtTmp) do
 					local ty = tvt[i]
 					if ty == "TapNoteType_Tap" or ty == "TapNoteType_HoldHead" or ty == "TapNoteType_Lift" then
 						dvt[#dvt+1] = d
+						tapNoteTypes[#tapNoteTypes+1] = ty
 					end
 				end
 			else
 				dvt = dvtTmp
+				tapNoteTypes = {}
 			end
 			totalTaps = 0
 			for k, v in ipairs(judges) do
@@ -572,6 +636,42 @@ local function scoreBoard(pn, position)
 					self:settext(getGradeStrings(score:GetWifeGrade()))
 					self:diffuse(getGradeColor(score:GetWifeGrade()))
 				end,
+				ScoreChangedMessageCommand = function(self)
+					self:queuecommand("Set")
+				end,
+				SetCommand = function(self)
+					if not score then return end
+					local ok, grade = pcall(function() return score:GetWifeGrade() end)
+					if ok and grade then
+						self:settext(getGradeStrings(grade))
+						self:diffuse(getGradeColor(grade))
+					end
+				end,
+				CodeMessageCommand = function(self, params)
+					if usingCustomWindows then return end
+					if params.Name == "PrevJudge" or params.Name == "NextJudge" or params.Name == "ResetJudge" then
+						local rescoretable = getRescoreElements(score)
+						local rescorepercent = getRescoredWife3Judge(3, judge, rescoretable)
+						-- Map rescored percentage to grade
+						local grade = "Grade_Failed"
+						if rescorepercent >= 99.97 then grade = "Grade_Tier01"
+						elseif rescorepercent >= 99.93 then grade = "Grade_Tier02"
+						elseif rescorepercent >= 99.80 then grade = "Grade_Tier03"
+						elseif rescorepercent >= 99.60 then grade = "Grade_Tier04"
+						elseif rescorepercent >= 99.00 then grade = "Grade_Tier05"
+						elseif rescorepercent >= 98.00 then grade = "Grade_Tier06"
+						elseif rescorepercent >= 96.50 then grade = "Grade_Tier07"
+						elseif rescorepercent >= 93.00 then grade = "Grade_Tier08"
+						elseif rescorepercent >= 90.00 then grade = "Grade_Tier09"
+						elseif rescorepercent >= 85.00 then grade = "Grade_Tier10"
+						elseif rescorepercent >= 80.00 then grade = "Grade_Tier11"
+						elseif rescorepercent >= 70.00 then grade = "Grade_Tier12"
+						elseif rescorepercent >= 60.00 then grade = "Grade_Tier13"
+						end
+						self:settext(getGradeStrings(grade))
+						self:diffuse(getGradeColor(grade))
+					end
+				end,
 			},
 			LoadFont("Common Large") .. {
 				Name = "Scorelabel",
@@ -588,7 +688,7 @@ local function scoreBoard(pn, position)
 					self:xy(frameWidth + frameX +1, frameY *2 +63)
 					self:zoom(0.2)
 					self:halign(1)
-					self:settextf("/ 100000000")
+					self:settextf("/ 1000000")
 				end,
 			},
 			LoadFont("Common Large") .. {
@@ -605,37 +705,249 @@ local function scoreBoard(pn, position)
 					self:queuecommand("Set")
 				end,
 				SetCommand = function(self)
-					local scorew1 = 100000000 / notes
-					local scorew2 = 80000000 / notes
-					local scorew3 = 60000000 / notes
-					local scorew4 = 40000000 / notes
-					local scorew5 = 20000000 / notes
-					local scorelongform = scorew1*score:GetTapNoteScore("TapNoteScore_W1")+scorew2*score:GetTapNoteScore("TapNoteScore_W2")+scorew3*score:GetTapNoteScore("TapNoteScore_W3")+scorew4*score:GetTapNoteScore("TapNoteScore_W4")+scorew5*score:GetTapNoteScore("TapNoteScore_W5")
-					self:settextf("%6.0f",scorelongform)
-					if scorelongform == 100000000 then
-					self:diffuseshift()
-					self:effectcolor1(0.5,1,1,1)
-					self:effectcolor2(1,1,1,1)
-					self:effectperiod(2.5)
-					elseif scorelongform >= 95000000 then
+					if not score then
+						self:settextf("%06d", 0)
+						return
+					end
+
+					-- osu!mania ScoreV1 formula
+					local maxScore = 1000000
+					
+					-- Extract hit counts (for tap notes)
+					local w1 = score:GetTapNoteScore("TapNoteScore_W1")
+					local w2 = score:GetTapNoteScore("TapNoteScore_W2")
+					local w3 = score:GetTapNoteScore("TapNoteScore_W3")
+					local w4 = score:GetTapNoteScore("TapNoteScore_W4")
+					local w5 = score:GetTapNoteScore("TapNoteScore_W5")
+					local miss = score:GetTapNoteScore("TapNoteScore_Miss")
+					local letGos = score:GetHoldNoteScore("HoldNoteScore_LetGo")
+					local helds = score:GetHoldNoteScore("HoldNoteScore_Held")
+					
+					-- osu!mania treats holds as an additional judgment at the tail
+					local totalTapHits = notes
+					local actualTaps = w1 + w2 + w3 + w4 + w5 + miss
+					local unaccountedTaps = totalTapHits - actualTaps
+					if unaccountedTaps < 0 then unaccountedTaps = 0 end
+
+					local totalHoldTails = letGos + helds
+					if pss then
+						totalHoldTails = pss:GetRadarPossible():GetValue("RadarCategory_Holds") + pss:GetRadarPossible():GetValue("RadarCategory_Rolls")
+					end
+					
+					local unaccountedTails = totalHoldTails - (letGos + helds)
+					if unaccountedTails < 0 then unaccountedTails = 0 end
+					
+					local totalNotes = totalTapHits + totalHoldTails
+					if totalNotes == 0 then totalNotes = 1 end
+
+					local trueMisses = miss + letGos + unaccountedTaps + unaccountedTails
+
+					-- 1. Base Score calculation
+					-- using the formula BaseScore = (MaxScore * 0.5 / TotalNotes) * (HitValue / 320)
+					local totalBaseValue = (w1 * 320) + (w2 * 300) + (w3 * 200) + (w4 * 100) + (w5 * 50) + (helds * 320)
+					local baseScoreTotal = (maxScore * 0.5 / totalNotes) * (totalBaseValue / 320)
+
+					-- 2. Bonus Score calculation
+					-- Uses exact chronologic replay data via Snapshots to natively locate Misses
+					local simulatedTotalBonusValue = 0
+					local currentBonus = 100
+					local prevMisses = 0
+
+					local usedFallback = false
+					local replay = REPLAYS:GetActiveReplay()
+					if replay then
+						local ok, dvt = pcall(function() return replay:GetOffsetVector() end)
+						local ok2, nrt = pcall(function() return replay:GetNoteRowVector() end)
+						if ok and ok2 and dvt and nrt and #dvt > 0 and #nrt == #dvt then
+							
+							local ts = ms.JudgeScalers[PREFSMAN:GetPreference("TimingWindowScale")]
+
+							local prevW1, prevW2, prevW3, prevW4, prevW5 = 0, 0, 0, 0, 0
+							local lastRow = -1
+
+							for i = 1, #nrt do
+								local row = nrt[i]
+								if row ~= lastRow then
+									local snap = replay:GetReplaySnapshotForNoterow(row)
+									if snap then
+										local jdg = snap:GetJudgments()
+										local curW1 = jdg["W1"] or 0
+										local curW2 = jdg["W2"] or 0
+										local curW3 = jdg["W3"] or 0
+										local curW4 = jdg["W4"] or 0
+										local curW5 = jdg["W5"] or 0
+										local curMiss = jdg["Miss"] or 0
+										
+										-- Chronologically process Misses first to drop score early
+										local newMisses = curMiss - prevMisses
+										if newMisses > 0 then
+											for m = 1, newMisses do
+												currentBonus = 0
+											end
+											prevMisses = curMiss
+										end
+										
+										-- Process W1
+										local newW1 = curW1 - prevW1
+										if newW1 > 0 then
+											for n = 1, newW1 do
+												simulatedTotalBonusValue = simulatedTotalBonusValue + (32 * math.sqrt(currentBonus) / 320)
+												currentBonus = currentBonus + 2
+												if currentBonus > 100 then currentBonus = 100 end
+											end
+											prevW1 = curW1
+										end
+										
+										-- Process W2
+										local newW2 = curW2 - prevW2
+										if newW2 > 0 then
+											for n = 1, newW2 do
+												simulatedTotalBonusValue = simulatedTotalBonusValue + (32 * math.sqrt(currentBonus) / 320)
+												currentBonus = currentBonus + 1
+												if currentBonus > 100 then currentBonus = 100 end
+											end
+											prevW2 = curW2
+										end
+										
+										-- Process W3
+										local newW3 = curW3 - prevW3
+										if newW3 > 0 then
+											for n = 1, newW3 do
+												simulatedTotalBonusValue = simulatedTotalBonusValue + (16 * math.sqrt(currentBonus) / 320)
+												currentBonus = currentBonus - 8
+												if currentBonus < 0 then currentBonus = 0 end
+											end
+											prevW3 = curW3
+										end
+										
+										-- Process W4
+										local newW4 = curW4 - prevW4
+										if newW4 > 0 then
+											for n = 1, newW4 do
+												simulatedTotalBonusValue = simulatedTotalBonusValue + (8 * math.sqrt(currentBonus) / 320)
+												currentBonus = currentBonus - 24
+												if currentBonus < 0 then currentBonus = 0 end
+											end
+											prevW4 = curW4
+										end
+										
+										-- Process W5
+										local newW5 = curW5 - prevW5
+										if newW5 > 0 then
+											for n = 1, newW5 do
+												simulatedTotalBonusValue = simulatedTotalBonusValue + (4 * math.sqrt(currentBonus) / 320)
+												currentBonus = currentBonus - 44
+												if currentBonus < 0 then currentBonus = 0 end
+											end
+											prevW5 = curW5
+										end
+
+										lastRow = row
+									end
+								end
+							end
+							
+							-- Account for misses after the final hit or LetGos
+							local remainingMisses = miss - prevMisses
+							if remainingMisses < 0 then remainingMisses = 0 end
+							local totalEndDrops = remainingMisses + letGos + unaccountedTaps + unaccountedTails
+							for m = 1, totalEndDrops do
+								currentBonus = 0
+							end
+							
+							-- Assume Held holds granted max points evenly (since they don't break combo)
+							for h = 1, helds do
+								simulatedTotalBonusValue = simulatedTotalBonusValue + (32 * math.sqrt(currentBonus) / 320)
+								currentBonus = currentBonus + 2
+								if currentBonus > 100 then currentBonus = 100 end
+							end
+
+						else
+							usedFallback = true
+						end
+					else
+						usedFallback = true
+					end
+					
+					if usedFallback then
+						-- Fallback generic simulation if no replay was found
+						local w_counts = {w1 + helds, w2, w3, w4, w5, trueMisses}
+						local orig_counts = {w1 + helds, w2, w3, w4, w5, trueMisses}
+						local w_vals = {
+							{32, 2, 0}, -- W1 / Held
+							{32, 1, 0}, -- W2
+							{16, 0, 8}, -- W3
+							{8, 0, 24}, -- W4
+							{4, 0, 44}, -- W5
+							{0, 0, 10000} -- Miss / LetGo / Unaccounted
+						}
+						
+						local totalPool = 0
+						for i=1, 6 do totalPool = totalPool + orig_counts[i] end
+						if totalPool == 0 then totalPool = 1 end
+
+						local accumulators = {0,0,0,0,0,0}
+						
+						for i = 1, totalPool do
+							local picked = 0
+							local maxAccum = -1
+							for b = 1, 6 do
+								if w_counts[b] > 0 then
+									accumulators[b] = accumulators[b] + orig_counts[b]
+									if accumulators[b] > maxAccum then
+										maxAccum = accumulators[b]
+										picked = b
+									end
+								end
+							end
+							
+							if picked > 0 then
+								local hitBonusValue = w_vals[picked][1]
+								local hitBonus = w_vals[picked][2]
+								local hitPunishment = w_vals[picked][3]
+								
+								simulatedTotalBonusValue = simulatedTotalBonusValue + (hitBonusValue * math.sqrt(currentBonus) / 320)
+								currentBonus = currentBonus + hitBonus - hitPunishment
+								if currentBonus < 0 then currentBonus = 0 end
+								if currentBonus > 100 then currentBonus = 100 end
+								
+								accumulators[picked] = accumulators[picked] - totalPool
+								w_counts[picked] = w_counts[picked] - 1
+							end
+						end
+					end
+
+					local bonusScoreTotal = (maxScore * 0.5 / totalNotes) * simulatedTotalBonusValue
+
+					-- 3. Final Score
+					local finalScoreV1 = baseScoreTotal + bonusScoreTotal
+
+					self:settextf("%06d", math.floor(finalScoreV1))
+					
+					if finalScoreV1 == 1000000 then
+						self:diffuseshift()
+						self:effectcolor1(0.5,1,1,1)
+						self:effectcolor2(1,1,1,1)
+						self:effectperiod(2.5)
+					elseif finalScoreV1 >= 950000 then
 						self:diffuseshift()
 						self:effectcolor1(1,1,0.45,1)
 						self:effectcolor2(1,1,1,1)
 						self:effectperiod(2.5)
-					elseif scorelongform >= 90000000 then
+					elseif finalScoreV1 >= 900000 then
 						self:diffuseshift()
 						self:effectcolor1(0.5,1,0.55,1)
 						self:effectcolor2(1,1,1,1)
 						self:effectperiod(2.5)
-					elseif scorelongform <= 60000000 then
+					elseif finalScoreV1 <= 600000 then
 						self:diffuseshift()
 						self:effectcolor1(1,0,0,1)
 						self:effectcolor2(1,1,1,1)
 						self:effectperiod(2.5)
 					else
 						self:diffuse(color("#FFFFFF"))
+					end
 				end
-			end
 			},
 			LoadFont("Common Large") .. {
 				Name = "WifeDPScorelabel",
@@ -670,8 +982,22 @@ local function scoreBoard(pn, position)
 					self:queuecommand("Set")
 				end,
 				SetCommand = function(self)
-					local pscore = hsTable[index]:GetWifeScore()
-					self:settextf("%.2f",pscore *2 * notes)
+					if not score then self:settext("") return end
+					
+					-- To get the actual DP given for this run considering the rest as misses:
+					local ok, result = pcall(function()
+						local rescoretable = getRescoreElements(score)
+						-- getRescoredWife3Judge returns the percentage out of 100
+						local rescorepercent = getRescoredWife3Judge(3, judge2, rescoretable)
+						-- DP is that percent of max DP
+						return rescorepercent / 100 * (notes * 2)
+					end)
+					
+					if ok and result then
+						self:settextf("%.2f", result)
+					else
+						self:settext("")
+					end
 					self:diffuse(color("#FFFFFF")) 
 				end  
 					},
@@ -1065,8 +1391,8 @@ t[#t+1] = LoadFont("Common Normal")..{
 				paRatio:settextf("%.2f:1", perfectTaps / greatTaps)
 				maRatio:xy(frameWidth +20, frameY +79)
 				paRatio:xy(frameWidth + 20, frameY +102)
-				paratioText:xy(frameWidth - 65, frameY +102)
-				maratioText:xy(frameWidth - 61, frameY +79)
+				paratioText:xy(frameWidth - 55, frameY +102)
+				maratioText:xy(frameWidth - 55, frameY +79)
 
 				end,
 			CodeMessageCommand = function(self, params)
@@ -1159,8 +1485,23 @@ t[#t+1] = LoadFont("Common Normal")..{
 
 	local function scoreStatistics(score)
 		local replay = REPLAYS:GetActiveReplay()
-		local tracks = usingCustomWindows and replay:GetTrackVector() or score:GetTrackVector()
-		local devianceTable = usingCustomWindows and replay:GetOffsetVector() or score:GetOffsetVector() or {}
+		local stracks, sdeviance
+		if usingCustomWindows and replay then
+			local s1, v1 = pcall(function() return replay:GetTrackVector() end)
+			stracks = s1 and v1 or {}
+			local s2, v2 = pcall(function() return replay:GetOffsetVector() end)
+			sdeviance = s2 and v2 or {}
+		elseif score then
+			local s1, v1 = pcall(function() return score:GetTrackVector() end)
+			stracks = s1 and v1 or {}
+			local s2, v2 = pcall(function() return score:GetOffsetVector() end)
+			sdeviance = s2 and v2 or dvt or {}
+		else
+			stracks = {}
+			sdeviance = dvt or {}
+		end
+		local tracks = stracks
+		local devianceTable = sdeviance
 
 		local cbl = 0
 		local cbr = 0
@@ -1196,9 +1537,29 @@ t[#t+1] = LoadFont("Common Normal")..{
 		}
 	end
 
-	-- stats stuff
-	local tracks = score:GetTrackVector()
-	local devianceTable = score:GetOffsetVector()
+	-- stats stuff - use active replay as primary data source (most reliable in 0.74.4)
+	local tracks = {}
+	local devianceTable = dvt or {}
+	do
+		local replay = REPLAYS:GetActiveReplay()
+		if replay then
+			pcall(function()
+				local rt = replay:GetTrackVector()
+				if rt and #rt > 0 then
+					tracks = rt
+					local rd = replay:GetOffsetVector()
+					if rd and #rd > 0 then devianceTable = rd end
+				end
+			end)
+		end
+		-- Fallback to score
+		if #tracks == 0 and score then
+			local ok1, t1 = pcall(function() return score:GetTrackVector() end)
+			if ok1 and t1 then tracks = t1 end
+			local ok2, d2 = pcall(function() return score:GetOffsetVector() end)
+			if ok2 and d2 then devianceTable = d2 end
+		end
+	end
 	local cbl = 0
 	local cbr = 0
 	local cbm = 0
@@ -1377,7 +1738,6 @@ t[#t+1] = LoadFont("Common Normal")..{
 		t[#t+1] = sl
 	end
 
-	
 	-- life graph
 	local function GraphDisplay()
 		return Def.ActorFrame {
@@ -1386,12 +1746,14 @@ t[#t+1] = LoadFont("Common Normal")..{
 					self:Load("GraphDisplay")
 				end,
 				BeginCommand = function(self)
-					local ss = SCREENMAN:GetTopScreen():GetStageStats()
-					self:Set(ss, ss:GetPlayerStageStats())
-					self:diffusealpha(0.7)
-					self:GetChild("Line"):diffusealpha(0)
-					self:zoom(0.8)
-					self:xy(590,0)
+					if pss then
+						self:Set(SCREENMAN:GetTopScreen():GetStageStats(), pss)
+						self:diffusealpha(0.7)
+						local line = self:GetChild("Line")
+						if line then line:diffusealpha(0) end
+						self:zoom(0.8)
+						self:xy(590,0)
+					end
 				end,
 				ScoreChangedMessageCommand = function(self)
 					if score and judge then
@@ -1400,8 +1762,8 @@ t[#t+1] = LoadFont("Common Normal")..{
 				end,
 				RecalculateGraphsMessageCommand = function(self, params)
 					-- called by the end of a codemessagecommand somewhere else
-					if not ms.JudgeScalers[params.judge] then return end
-					local success = SCREENMAN:GetTopScreen():RescoreReplay(SCREENMAN:GetTopScreen():GetStageStats():GetPlayerStageStats(), ms.JudgeScalers[params.judge], score, usingCustomWindows and currentCustomWindowConfigUsesOldestNoteFirst())
+					if not ms.JudgeScalers[params.judge] or not pss or not score then return end
+					local success = SCREENMAN:GetTopScreen():RescoreReplay(pss, ms.JudgeScalers[params.judge], score, usingCustomWindows and currentCustomWindowConfigUsesOldestNoteFirst())
 					if not success then ms.ok("Failed to recalculate score for some reason...") return end
 					self:playcommand("Begin")
 					MESSAGEMAN:Broadcast("SetComboGraph")
@@ -1418,10 +1780,11 @@ t[#t+1] = LoadFont("Common Normal")..{
 					self:Load("ComboGraph")
 				end,
 				BeginCommand = function(self)
-					local ss = SCREENMAN:GetTopScreen():GetStageStats()
-					self:Set(ss, ss:GetPlayerStageStats())
-					self:zoom(0.8)
-					self:xy(590,-12)
+					if pss then
+						self:Set(SCREENMAN:GetTopScreen():GetStageStats(), pss)
+						self:zoom(0.8)
+						self:xy(590,-12)
+					end
 				end,
 				SetComboGraphMessageCommand = function(self)
 					self:Clear()
@@ -1432,28 +1795,8 @@ t[#t+1] = LoadFont("Common Normal")..{
 		}
 	end
 
-
-Def.ActorFrame{
-	LoadFont("Common Normal")..{
-		InitCommand = function(self)
-			self:xy(200,200)
-			self:zoom(0.5)
-			self:halign(1):valign(1)
-			self:diffuse(color(colorConfig:get_data().evaluation.ScoreCardText))
-		end,
-		SetCommand = function(self)
-			local notes = steps:GetRadarValues(pn):GetValue("RadarCategory_Notes")
-			local curScoreValue = getScore(curScore, steps, false)
-			local curScorePercent = getScore(curScore, steps, true)
-			local maxScoreValue = notes * 2
-			local percentText = string.format("%05.2f%%",math.floor(curScorePercent*10000)/100)
-			self:settextf("%s (%d/%d)",percentText,curScoreValue,maxScoreValue)
-		end
-	}
-}
-	
-	t[#t + 1] = StandardDecorationFromTable("GraphDisplay" .. ToEnumShortString(PLAYER_1), GraphDisplay())
-	t[#t + 1] = StandardDecorationFromTable("ComboGraph" .. ToEnumShortString(PLAYER_1), ComboGraph())
+	t[#t + 1] = GraphDisplay()
+	t[#t + 1] = ComboGraph()
 
 	return t
 end

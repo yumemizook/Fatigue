@@ -119,10 +119,53 @@ local o = Def.ActorFrame {
 				self:SetUpdateFunction(HighlightUpdaterThing)
 			end
 			local pss = STATSMAN:GetCurStageStats():GetPlayerStageStats()
-			dvt = pss:GetOffsetVector()
-			nrt = pss:GetNoteRowVector()
-			ctt = pss:GetTrackVector() -- column information for each offset
-			ntt = pss:GetTapNoteTypeVector() -- notetype information (we use this to handle mine hits differently- currently that means not displaying them)
+			-- Primary: use active replay (always available after gameplay in 0.74.4)
+			local replay = REPLAYS:GetActiveReplay()
+			local loaded = false
+			if replay then
+				local ok = pcall(function()
+					local rdvt = replay:GetOffsetVector()
+					if rdvt and #rdvt > 0 then
+						dvt = rdvt
+						nrt = replay:GetNoteRowVector()
+						ctt = replay:GetTrackVector()
+						ntt = replay:GetTapNoteTypeVector()
+						loaded = true
+					end
+				end)
+			end
+			-- Fallback 1: try pss
+			if not loaded and pss then
+				pcall(function()
+					local pdvt = pss:GetOffsetVector()
+					if pdvt and #pdvt > 0 then
+						dvt = pdvt
+						nrt = pss:GetNoteRowVector()
+						ctt = pss:GetTrackVector()
+						ntt = pss:GetTapNoteTypeVector()
+						loaded = true
+					end
+				end)
+			end
+			-- Fallback 2: try most recent score
+			if not loaded then
+				local fallbackScore = SCOREMAN:GetMostRecentScore()
+				if not fallbackScore then fallbackScore = SCOREMAN:GetTempReplayScore() end
+				if fallbackScore then
+					pcall(function()
+						if fallbackScore:HasReplayData() then
+							dvt = fallbackScore:GetOffsetVector() or {}
+							nrt = fallbackScore:GetNoteRowVector() or {}
+							ctt = fallbackScore:GetTrackVector() or {}
+							ntt = fallbackScore:GetTapNoteTypeVector() or {}
+						end
+					end)
+				end
+			end
+			if not dvt then dvt = {} end
+			if not nrt then nrt = {} end
+			if not ctt then ctt = {} end
+			if not ntt then ntt = {} end
 		else -- should be default behavior
 			if name == "ScreenScoreTabOffsetPlot" then
 				local score = getScoreForPlot()
@@ -143,6 +186,39 @@ local o = Def.ActorFrame {
 				if allowHovering then
 					self:SetUpdateFunction(HighlightUpdaterThing)
 				end
+				-- Load offset data for normal eval screen
+				local replay = REPLAYS:GetActiveReplay()
+				local loaded = false
+				if replay then
+					pcall(function()
+						local rdvt = replay:GetOffsetVector()
+						if rdvt and #rdvt > 0 then
+							dvt = rdvt
+							nrt = replay:GetNoteRowVector()
+							ctt = replay:GetTrackVector()
+							ntt = replay:GetTapNoteTypeVector()
+							loaded = true
+						end
+					end)
+				end
+				if not loaded then
+					local pss = STATSMAN:GetCurStageStats():GetPlayerStageStats()
+					if pss then
+						pcall(function()
+							local pdvt = pss:GetOffsetVector()
+							if pdvt and #pdvt > 0 then
+								dvt = pdvt
+								nrt = pss:GetNoteRowVector()
+								ctt = pss:GetTrackVector()
+								ntt = pss:GetTapNoteTypeVector()
+							end
+						end)
+					end
+				end
+				if not dvt then dvt = {} end
+				if not nrt then nrt = {} end
+				if not ctt then ctt = {} end
+				if not ntt then ntt = {} end
 			end
 		end
 
@@ -173,10 +249,12 @@ local o = Def.ActorFrame {
 			local score = params.score
 
 			if score:HasReplayData() then
-				dvt = score:GetOffsetVector()
-				nrt = score:GetNoteRowVector()
-				ctt = score:GetTrackVector()
-				ntt = score:GetTapNoteTypeVector()
+				pcall(function()
+					dvt = score:GetOffsetVector()
+					nrt = score:GetNoteRowVector()
+					ctt = score:GetTrackVector()
+					ntt = score:GetTapNoteTypeVector()
+				end)
 			end
 
 			wuab = {}

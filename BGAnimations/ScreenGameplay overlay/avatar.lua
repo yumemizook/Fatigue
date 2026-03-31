@@ -22,13 +22,24 @@ local function PLife(pn)
 		return life
 	end
 end
-
 local pss = STATSMAN:GetCurStageStats():GetPlayerStageStats()
 local profile = GetPlayerOrMachineProfile(PLAYER_1)
+
+local actual_dp = 0
+local actual_max = 0
+local total_max = 0
 
 -- whole frame actorframe
 local t = Def.ActorFrame {
 	OnCommand = function(self)
+		actual_dp = 0
+		actual_max = 0
+		total_max = 0
+		local steps = GAMESTATE:GetCurrentSteps()
+		if steps then
+			total_max = steps:GetRadarValues(PLAYER_1):GetValue("RadarCategory_Notes") * 2
+		end
+		
 		self:xy(avatarPosition.X,avatarPosition.Y)
 		self:zoomto(MovableValues.PlayerInfoP1Width, MovableValues.PlayerInfoP1Height)
 		if (allowedCustomization) then
@@ -219,7 +230,7 @@ t[#t+1] = LoadFont("Common Bold") .. {
 
 t[#t+1] = LoadFont("Common Normal") .. {
 		InitCommand = function(self)
-			self:xy(1,-20):halign(0):zoom(0.45)
+			self:xy(1,-30):halign(0):zoom(0.45)
 		end,
 		BeginCommand = function(self)
 			self:settextf("%s: %d", translated_info["Judge"], GetTimingDifficulty())
@@ -227,10 +238,54 @@ t[#t+1] = LoadFont("Common Normal") .. {
 	}
 t[#t+1] = LoadFont("Common Normal") .. {
 		InitCommand = function(self)
-			self:xy(0,-10):halign(0):zoom(0.45)
+			self:xy(0,-20):halign(0):zoom(0.45)
 		end,
 		BeginCommand = function(self)
 			self:settextf("%s: %s", translated_info["Scoring"], scoringToText(4))
+		end
+	}
+t[#t+1] = LoadFont("Common Normal") .. {
+		InitCommand = function(self)
+			self:xy(0,-10):halign(0):zoom(0.55)
+			self:settext("0.00%")
+		end,
+		JudgmentMessageCommand = function(self, msg)
+			self:stoptweening()
+			
+			if msg.TapNoteScore and msg.TapNoteScore ~= "TapNoteScore_AvoidMine" and msg.TapNoteScore ~= "TapNoteScore_CheckpointHit" then
+				if msg.TapNoteOffset then
+					local ts = ms.JudgeScalers[PREFSMAN:GetPreference("TimingWindowScale")]
+					actual_dp = actual_dp + wife3(math.abs(msg.TapNoteOffset) * 1000, ts, "Wife3")
+					actual_max = actual_max + 2
+				elseif msg.TapNoteScore == "TapNoteScore_Miss" then
+					actual_dp = actual_dp - 5.5
+					actual_max = actual_max + 2
+				elseif msg.TapNoteScore == "TapNoteScore_HitMine" then
+					actual_dp = actual_dp - 7.0
+				end
+			elseif msg.HoldNoteScore == "HoldNoteScore_MissedHold" then
+				actual_dp = actual_dp - 4.5
+			end
+			
+			local current_perc = pss:GetWifeScore() * 100
+			if total_max > 0 then
+				current_perc = math.max(0, (actual_dp / total_max) * 100)
+			end
+			
+			self:settextf("%.2f%%", current_perc)
+		end
+	}
+
+t[#t+1] = LoadFont("Common Normal") .. {
+		InitCommand = function(self)
+			self:xy(58,-6):halign(0):zoom(0.35)
+			self:settext("0.00 DP")
+			self:diffuse(color("#b3b3b3"))
+		end,
+		JudgmentMessageCommand = function(self, msg)
+			self:stoptweening()
+			
+			self:settextf("%.2f DP", actual_dp)
 		end
 	}
 return t

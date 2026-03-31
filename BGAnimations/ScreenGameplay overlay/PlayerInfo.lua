@@ -94,6 +94,29 @@ local t = Def.ActorFrame {
 		BeginCommand = function(self)
 			self:settextf("%s: %s", translated_info["Scoring"], scoringToText(4))
 		end
+	},
+	LoadFont("Common Normal") .. {
+		InitCommand = function(self)
+			self:xy(PlayerFrameX + 53, PlayerFrameY + 22):halign(0):zoom(0.45)
+			self:settext("DP: 0 (0.00%)")
+		end,
+		JudgmentMessageCommand = function(self, msg)
+			local pss = STATSMAN:GetCurStageStats():GetPlayerStageStats()
+			local max_dp = GAMESTATE:GetCurrentSteps(PLAYER_1):GetRadarValues(PLAYER_1):GetValue("RadarCategory_Notes") * 2
+			
+			local current_dp = msg.WifeScore
+			if not current_dp then
+				local total_taps = pss:GetTapNoteScores("TapNoteScore_W1") + pss:GetTapNoteScores("TapNoteScore_W2") + pss:GetTapNoteScores("TapNoteScore_W3") + pss:GetTapNoteScores("TapNoteScore_W4") + pss:GetTapNoteScores("TapNoteScore_W5") + pss:GetTapNoteScores("TapNoteScore_Miss")
+				current_dp = msg.WifePercent * total_taps * 2
+			end
+			
+			local inc_perc = 0
+			if max_dp > 0 then
+				inc_perc = (current_dp / max_dp) * 100
+			end
+			
+			self:settextf("DP: %.2f (%.2f%%)", current_dp, inc_perc)
+		end
 	}
 }
 return t

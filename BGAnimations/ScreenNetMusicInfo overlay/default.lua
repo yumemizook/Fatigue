@@ -572,9 +572,11 @@ local function stepsBPMRow()
 			if params.steps then
 				local bpms = steps:GetTimingData():GetActualBPM()
 				if bpms[1] == bpms[2] and bpms[1]~= nil then
-					self:settext(string.format("BPM: %d",bpms[1]*getCurRateValue()))
+					local bpmLabel = THEME:GetString("Evaluation", "BPM")
+					self:settext(string.format("%s: %d", bpmLabel, bpms[1]*getCurRateValue()))
 				else
-					self:settext(string.format("BPM: %d-%d (%d)",bpms[1]*getCurRateValue(),bpms[2]*getCurRateValue(),getCommonBPM(song:GetTimingData():GetBPMsAndTimes(true),song:GetLastBeat())))
+					local bpmLabel = THEME:GetString("Evaluation", "BPM")
+					self:settext(string.format("%s: %d-%d (%d)", bpmLabel, bpms[1]*getCurRateValue(), bpms[2]*getCurRateValue(), getCommonBPM(song:GetTimingData():GetBPMsAndTimes(true), song:GetLastBeat())))
 				end
 			end
 		end
@@ -656,7 +658,7 @@ local function scoreList()
 			self:zoom(0.4)
 			self:halign(0)
 			self:diffuse(color(colorConfig:get_data().selectMusic.TabContentText))
-			self:settext("Scores")
+			self:settext(THEME:GetString("TabNames", "SongInfo"))
 		end
 	}
 
@@ -666,7 +668,7 @@ local function scoreList()
 			self:xy(frameWidth/2, frameHeight/2)
 			self:zoom(0.4)
 			self:diffuse(color(colorConfig:get_data().selectMusic.TabContentText)):diffusealpha(0.6)
-			self:settext("No scores here!\n(* ` ω´)")
+			self:settext(THEME:GetString("Evaluation", "NoScores"))
 		end,
 		SetCommand = function(self)
 			self:finishtweening()

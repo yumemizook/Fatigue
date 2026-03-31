@@ -78,6 +78,7 @@ local t = Def.ActorFrame {
 				end
 				self:GetChild(PLAYER_1..params.TapNoteScore.."Count"):queuecommand("Set")
 			end
+			self:GetChild("MAPAJ4"):queuecommand("Set")
 		end
 	end,
 	MovableBorder(frameWidth, frameHeight, 1, frameWidth/2, frameHeight/2)
@@ -102,9 +103,9 @@ t[#t+1] = LoadFont("Common Large") .. { --grade
 			self:settext("")
 			return
 		end
-		self:settext(getGradeStrings(getWifeGradeTier(params.WifePercent)))
-
-		
+		local grade = getWifeGradeTier(params.WifePercent)
+		self:settext(getGradeStrings(grade))
+		self:diffuse(getGradeColor(grade))
 	end
 }
 
@@ -159,5 +160,58 @@ for k,v in ipairs(judges) do
 	}
 
 end
+
+local j4_dp = 0
+local j4_max = 0
+
+t[#t+1] = LoadFont("Common normal")..{
+	Name = "MAPAJ4",
+	InitCommand = function(self)
+		j4_dp = 0
+		j4_max = 0
+		self:xy(frameWidth/2, frameHeight + 12):zoom(0.35):halign(0.5):valign(0)
+		self:diffuse(color(colorConfig:get_data().evaluation.ScoreBoardText))
+		self:settext("MA: 0.00:1  PA: 0.00:1\nJ4: 0.0000%")
+	end,
+	JudgmentMessageCommand = function(self, msg)
+		if msg.TapNoteScore and msg.TapNoteScore ~= "TapNoteScore_AvoidMine" and msg.TapNoteScore ~= "TapNoteScore_CheckpointHit" then
+			if msg.TapNoteOffset then
+				j4_dp = j4_dp + wife3(math.abs(msg.TapNoteOffset) * 1000, 1.0, "Wife3")
+				j4_max = j4_max + 2
+			elseif msg.TapNoteScore == "TapNoteScore_Miss" then
+				j4_dp = j4_dp - 5.5
+				j4_max = j4_max + 2
+			elseif msg.TapNoteScore == "TapNoteScore_HitMine" then
+				j4_dp = j4_dp - 7.0
+			end
+		elseif msg.HoldNoteScore == "HoldNoteScore_MissedHold" then
+			j4_dp = j4_dp - 4.5
+		end
+		self:playcommand("Set")
+	end,
+	SetCommand = function(self)
+		local pss = STATSMAN:GetCurStageStats():GetPlayerStageStats()
+		local w1 = pss:GetTapNoteScores("TapNoteScore_W1")
+		local w2 = pss:GetTapNoteScores("TapNoteScore_W2")
+		local w3 = pss:GetTapNoteScores("TapNoteScore_W3")
+		
+		local ma = "0.00"
+		local pa = "0.00"
+		if w2 > 0 then ma = string.format("%.2f", w1/w2) end
+		if w3 > 0 then pa = string.format("%.2f", w2/w3) end
+		
+		local j4_percent = 0
+		if j4_max > 0 then
+			j4_percent = math.max(0, (j4_dp / j4_max) * 100)
+		end
+		
+		self:settextf("MA: %s:1  PA: %s:1\nJ4: %.4f%%", ma, pa, j4_percent)
+	end,
+	PracticeModeResetMessageCommand = function(self)
+		j4_dp = 0
+		j4_max = 0
+		self:settext("MA: 0.00:1  PA: 0.00:1\nJ4: 0.0000%")
+	end
+}
 
 return t

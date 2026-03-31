@@ -11,9 +11,6 @@ return Def.ActorFrame {
         end,
         BeginCommand = function(self)
             self:queuecommand("Set")
-        end,
-        OffCommand = function(self)
-            self:visible(false)
         end
     }
 
