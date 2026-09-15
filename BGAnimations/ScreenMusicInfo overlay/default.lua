@@ -1077,15 +1077,17 @@ local function scoreList()
 			ShowScoreDetailMessageCommand = function(self, params)
 
 				if scoreList[params.scoreIndex]:HasReplayData() then
+					local score = scoreList[params.scoreIndex]
+					local replay = score:GetReplay()
 					self:RunCommandsOnChildren(function(self)
 						local params = 	{width = scoreItemWidth-10, 
 										height = frameHeight-140, 
 										song = song, 
 										steps = steps, 
-										nrv = scoreList[params.scoreIndex]:GetNoteRowVector(),
-										dvt = scoreList[params.scoreIndex]:GetOffsetVector(),
-										ctt = scoreList[params.scoreIndex]:GetTrackVector(),
-										ntt = scoreList[params.scoreIndex]:GetTapNoteTypeVector(),
+										nrv = replay:GetNoteRowVector(),
+										dvt = replay:GetOffsetVector(),
+										ctt = replay:GetTrackVector(),
+										ntt = replay:GetTapNoteTypeVector(),
 										columns = steps:GetNumColumns()}
 						self:playcommand("Update", params) end
 					)

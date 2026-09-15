@@ -710,8 +710,12 @@ local function scoreBoard(pn, position)
 						return
 					end
 
-					-- osu!mania ScoreV1 formula
+					-- osu!mania ScoreV1 formula.
+					-- Keep these values in the same units as the wiki: a MAX is 320
+					-- base points and 32 bonus points, with each half worth 500,000.
 					local maxScore = 1000000
+					local baseScoreWeight = 0.5
+					local bonusScoreWeight = 0.5
 					
 					-- Extract hit counts (for tap notes)
 					local w1 = score:GetTapNoteScore("TapNoteScore_W1")
@@ -745,7 +749,7 @@ local function scoreBoard(pn, position)
 					-- 1. Base Score calculation
 					-- using the formula BaseScore = (MaxScore * 0.5 / TotalNotes) * (HitValue / 320)
 					local totalBaseValue = (w1 * 320) + (w2 * 300) + (w3 * 200) + (w4 * 100) + (w5 * 50) + (helds * 320)
-					local baseScoreTotal = (maxScore * 0.5 / totalNotes) * (totalBaseValue / 320)
+					local baseScoreTotal = (maxScore * baseScoreWeight / totalNotes) * (totalBaseValue / 320)
 
 					-- 2. Bonus Score calculation
 					-- Uses exact chronologic replay data via Snapshots to natively locate Misses
@@ -754,8 +758,52 @@ local function scoreBoard(pn, position)
 					local prevMisses = 0
 
 					local usedFallback = false
+					local calculatedFromOffsets = false
+
+					-- Rebuild the bonus stream from the replay offsets.  The replay
+					-- vector is already chronological, so this avoids reconstructing
+					-- the score from aggregate judgment counts or snapshots.
+					local function addScoreV1Judgment(hitValue, hitBonusValue, hitBonus, hitPunishment)
+						simulatedTotalBonusValue = simulatedTotalBonusValue + hitBonusValue * math.sqrt(currentBonus) / 320
+						currentBonus = math.max(0, math.min(100, currentBonus + hitBonus - hitPunishment))
+					end
+					local function judgmentFromOffset(offset)
+						local scale = PREFSMAN:GetPreference("TimingWindowScale")
+						-- Replay offset vectors are milliseconds; timing-window
+						-- preferences are expressed in seconds.
+						local absoluteOffset = math.abs(offset or math.huge) / 1000
+						if absoluteOffset <= scale * PREFSMAN:GetPreference("TimingWindowSecondsW1") then return 320, 32, 2 end
+						if absoluteOffset <= scale * PREFSMAN:GetPreference("TimingWindowSecondsW2") then return 300, 32, 1 end
+						if absoluteOffset <= scale * PREFSMAN:GetPreference("TimingWindowSecondsW3") then return 200, 16, -8 end
+						if absoluteOffset <= scale * PREFSMAN:GetPreference("TimingWindowSecondsW4") then return 100, 8, -24 end
+						if absoluteOffset <= math.max(scale * PREFSMAN:GetPreference("TimingWindowSecondsW5"), 0.180) then return 50, 4, -44 end
+						return 0, 0, -10000
+					end
 					local replay = REPLAYS:GetActiveReplay()
-					if replay then
+					if dvt and #dvt > 0 and tapNoteTypes and #tapNoteTypes == #dvt then
+						for i, offset in ipairs(dvt) do
+							local hitValue, hitBonusValue, hitBonus = judgmentFromOffset(offset)
+							if hitValue == 0 then
+								currentBonus = 0
+							else
+								addScoreV1Judgment(hitValue, hitBonusValue, hitBonus, 0)
+							end
+						end
+						-- Offset vectors contain hit notes; misses have no offset.
+						-- Apply their zero-bonus/infinite-punishment transition after
+						-- the known events so the aggregate count remains exact.
+						local offsetMisses = 0
+						for i, offset in ipairs(dvt) do
+							if judgmentFromOffset(offset) == 0 then offsetMisses = offsetMisses + 1 end
+						end
+						local missingMisses = math.max(0, trueMisses - offsetMisses)
+						for i = 1, helds do
+							addScoreV1Judgment(320, 32, 2, 0)
+						end
+						for i = 1, missingMisses do currentBonus = 0 end
+						calculatedFromOffsets = true
+					end
+					if false and replay then
 						local ok, dvt = pcall(function() return replay:GetOffsetVector() end)
 						local ok2, nrt = pcall(function() return replay:GetNoteRowVector() end)
 						if ok and ok2 and dvt and nrt and #dvt > 0 and #nrt == #dvt then
@@ -866,10 +914,10 @@ local function scoreBoard(pn, position)
 							usedFallback = true
 						end
 					else
-						usedFallback = true
+						usedFallback = not calculatedFromOffsets
 					end
 					
-					if usedFallback then
+					if usedFallback or not calculatedFromOffsets then
 						-- Fallback generic simulation if no replay was found
 						local w_counts = {w1 + helds, w2, w3, w4, w5, trueMisses}
 						local orig_counts = {w1 + helds, w2, w3, w4, w5, trueMisses}
@@ -917,29 +965,34 @@ local function scoreBoard(pn, position)
 						end
 					end
 
-					local bonusScoreTotal = (maxScore * 0.5 / totalNotes) * simulatedTotalBonusValue
+					local bonusScoreTotal = (maxScore * bonusScoreWeight / totalNotes) * simulatedTotalBonusValue
 
 					-- 3. Final Score
 					local finalScoreV1 = baseScoreTotal + bonusScoreTotal
+					-- ScoreV1 is displayed as an integer. Clamp tiny floating-point
+					-- errors so a full-combo MAX is still shown as exactly 1,000,000.
+					local displayedScoreV1 = math.floor(finalScoreV1 + 0.5)
+					if displayedScoreV1 < 0 then displayedScoreV1 = 0 end
+					if displayedScoreV1 > maxScore then displayedScoreV1 = maxScore end
 
-					self:settextf("%06d", math.floor(finalScoreV1))
+					self:settextf("%06d", displayedScoreV1)
 					
-					if finalScoreV1 == 1000000 then
+					if displayedScoreV1 == maxScore then
 						self:diffuseshift()
 						self:effectcolor1(0.5,1,1,1)
 						self:effectcolor2(1,1,1,1)
 						self:effectperiod(2.5)
-					elseif finalScoreV1 >= 950000 then
+					elseif displayedScoreV1 >= 950000 then
 						self:diffuseshift()
 						self:effectcolor1(1,1,0.45,1)
 						self:effectcolor2(1,1,1,1)
 						self:effectperiod(2.5)
-					elseif finalScoreV1 >= 900000 then
+					elseif displayedScoreV1 >= 900000 then
 						self:diffuseshift()
 						self:effectcolor1(0.5,1,0.55,1)
 						self:effectcolor2(1,1,1,1)
 						self:effectperiod(2.5)
-					elseif finalScoreV1 <= 600000 then
+					elseif displayedScoreV1 <= 600000 then
 						self:diffuseshift()
 						self:effectcolor1(1,0,0,1)
 						self:effectcolor2(1,1,1,1)
@@ -1807,6 +1860,5 @@ if GAMESTATE:IsPlayerEnabled() then
 end
 
 t[#t + 1] = LoadActor("../offsetplot")
-updateDiscordStatus(true)
 
 return t

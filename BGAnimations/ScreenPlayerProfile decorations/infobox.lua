@@ -379,6 +379,10 @@ local function scoreListItem(i)
 					SCOREMAN:SortSSRsForGame(params.SSRType)
 					ths = SCOREMAN:GetTopSSRHighScoreForGame(index, params.SSRType)
 				end
+				if not ths then
+					self:visible(false)
+					return
+				end
 				chartKey = ths:GetChartKey()
 				song = SONGMAN:GetSongByChartKey(chartKey)
 				steps = SONGMAN:GetStepsByChartKey(chartKey)
@@ -407,6 +411,10 @@ local function scoreListItem(i)
 				SCOREMAN:SortSSRsForGame("Overall")
 				ths = SCOREMAN:GetTopSSRHighScore(index, "Overall")
 			end
+			if not ths then
+				self:visible(false)
+				return
+			end
 			skillset = "Overall"
 			chartKey = ths:GetChartKey()
 			song = SONGMAN:GetSongByChartKey(chartKey)
@@ -432,6 +440,10 @@ local function scoreListItem(i)
 				else
 					SCOREMAN:SortSSRsForGame("Overall")
 					ths = SCOREMAN:GetTopSSRHighScore(index, "Overall")
+				end
+				if not ths then
+					self:visible(false)
+					return
 				end
 				skillset = "Overall"
 				chartKey = ths:GetChartKey()

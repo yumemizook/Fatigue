@@ -492,7 +492,10 @@ o[#o + 1] = Def.ActorMultiVertex {
 			-- get the color for the tap
 			local cullur = offsetToJudgeColor(dvt[i], tst[judge])
 			if usingCustomWindows then
-				cullur = customOffsetToJudgeColor(dvt[i], getCurrentCustomWindowConfigJudgmentWindowTable())
+				local customWindows = getCurrentCustomWindowConfigJudgmentWindowTable()
+				if customWindows then
+					cullur = customOffsetToJudgeColor(dvt[i], customWindows)
+				end
 			end
 			cullur[4] = 1
 			local cullurFaded = {}

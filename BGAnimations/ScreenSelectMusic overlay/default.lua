@@ -146,7 +146,4 @@ t[#t+1] = Def.ActorFrame {
 	}
 }
 
-local largeImageText = string.format("%s: %5.2f",profile:GetDisplayName(), profile:GetPlayerRating())
-GAMESTATE:UpdateDiscordMenu(largeImageText)
-
 return t

@@ -10,7 +10,7 @@ local frameY = THEME:GetMetric("ScreenTitleMenu", "ScrollerY")
 --Title text
 t[#t + 1] = UIElements.TextToolTip(1, 1, "Common Large") .. {
 	InitCommand=function(self)
-		self:xy(205,50):zoom(0.6):align(0.5,1)
+		self:xy(215,50):zoom(0.6):align(0.5,1)
 		self:diffusetopedge(64,64,64, 0.5)
 		self:diffusebottomedge(32,32,32, 0.8)
 	end,
@@ -132,8 +132,7 @@ for i = 1, choiceCount do
 		OnCommand = function(self)
 			self:xy(scrollerX, scrollerY):zoomto(260, 16)
 			transformF(self, 0, i, choiceCount)
-			self:addx(SCREEN_CENTER_X - 20)
-			self:addy(SCREEN_CENTER_Y - 20)
+			self:halign(0)
 			self:diffusealpha(0)
 		end,
 		MouseDownCommand = function(self, params)

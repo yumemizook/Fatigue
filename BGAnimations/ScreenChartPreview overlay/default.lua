@@ -814,7 +814,11 @@ t[#t+1] = Def.ActorFrame {
 		end,
 		DrawSnapGraphCommand = function(self)
 			local verts = {}
+			if not noteData or not noteData[1] then
+				return
+			end
 			local numtracks = #noteData - 2
+			local noteColorData = noteData[numtracks + 2]
 			local numrows = noteData[1][#noteData[1]]
 			dotWidth = (densityGraphWidth - numtracks) / (numtracks*2)
 			local specificwidth = (frameHeight - 20) / numrows
@@ -825,23 +829,23 @@ t[#t+1] = Def.ActorFrame {
 					local x = fitX(track, numtracks)
 					if noteData[track + 1][row] == 1 then
 						local dotcolor = color("#da5757") 
-						if noteData[6][row] == 1 then 
+						if noteColorData and noteColorData[row] == 1 then
 							dotcolor = color("#da5757")
-						elseif noteData[6][row] == 2 then 
+						elseif noteColorData and noteColorData[row] == 2 then
 							dotcolor = color("#003EFF")
-						elseif noteData[6][row] == 3 then 
+						elseif noteColorData and noteColorData[row] == 3 then
 							dotcolor = color("#3F6826")
-						elseif noteData[6][row] == 4 then 
+						elseif noteColorData and noteColorData[row] == 4 then
 							dotcolor = color("#dff442")
-						elseif noteData[6][row] == 5 then 
+						elseif noteColorData and noteColorData[row] == 5 then
 							dotcolor = color("#7a11d6")
-						elseif noteData[6][row] == 6 then 
+						elseif noteColorData and noteColorData[row] == 6 then
 							dotcolor = color("#d68311")
-						elseif noteData[6][row] == 7 then 
+						elseif noteColorData and noteColorData[row] == 7 then
 							dotcolor = color("#11d6bb")
-						elseif noteData[6][row] == 8 then 
+						elseif noteColorData and noteColorData[row] == 8 then
 							dotcolor = color("#5e5d60")
-						elseif noteData[6][row] == 9 then 
+						elseif noteColorData and noteColorData[row] == 9 then
 							dotcolor = color("#f9f9f9")
 						end
 							
