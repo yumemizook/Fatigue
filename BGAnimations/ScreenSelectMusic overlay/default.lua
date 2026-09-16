@@ -17,6 +17,12 @@ local replayScore
 local isEval
 
 local t = Def.ActorFrame{
+	-- CodeDetector applies the chart flag; refresh the wheel/UI after Ctrl+M.
+	CodeMessageCommand = function(self, params)
+		if params and params.Name == "Permamirror" then
+			MESSAGEMAN:Broadcast("PermamirrorChanged")
+		end
+	end,
 	LoginFailedMessageCommand = function(self)
 		SCREENMAN:SystemMessage("Login Failed!")
 	end,
@@ -112,6 +118,12 @@ t[#t+1] = Def.ActorFrame {
 	end,
 	Def.StepsDisplayList {
 		Name="StepsDisplayListRow",
+		OnCommand=function(self)
+			self:visible(GAMESTATE:GetCurrentSong() ~= nil)
+		end,
+		CurrentSongChangedMessageCommand=function(self)
+			self:visible(GAMESTATE:GetCurrentSong() ~= nil)
+		end,
 		CursorP1 = Def.ActorFrame {
 			InitCommand=function(self)
 				self:player(PLAYER_1):rotationz(90):diffusealpha(0.6)

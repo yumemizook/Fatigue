@@ -21,6 +21,12 @@ t[#t+1] = Def.ActorFrame {
 	end,
 	Def.StepsDisplayList {
 		Name="StepsDisplayListRow",
+		OnCommand=function(self)
+			self:visible(GAMESTATE:GetCurrentSong() ~= nil)
+		end,
+		CurrentSongChangedMessageCommand=function(self)
+			self:visible(GAMESTATE:GetCurrentSong() ~= nil)
+		end,
 		CursorP1 = Def.ActorFrame {
 			InitCommand=function(self)
 				self:player(PLAYER_1):rotationz(0	):diffusealpha(0.6)

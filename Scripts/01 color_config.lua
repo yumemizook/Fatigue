@@ -1,15 +1,15 @@
 local defaultConfig = {
 
 	main = {
-		frame = "#000000",
-		highlight = "#00AEEF",
-		background = "#CCCCEE",
+		frame = "#23232307",
+		highlight = "#9B00FE",
+		background = "#010101",
 		underlay = "#CCCCEE",
 		warning = "#EEBB00",
 		enabled = "#4CBB17",
 		disabled = "#666666",
 		negative = "#FF9999",
-		positive = "#66ccff",
+		positive = "#FFFFFF",
 		headerText = "#FFFFFF",
 		headerFrameText = "#FFFFFF",
 		transition = "#888888",
@@ -383,4 +383,3 @@ function getMSDColor(MSD)
 	end
 	return HSV(0, 0.9, 0.9)
 end
-

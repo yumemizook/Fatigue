@@ -107,9 +107,11 @@ end
 
 -- find the x position for a char in text relative to text left edge
 local function getXPositionInText(self, index)
+	if self == nil then return 0 end
 	local overallWidth = self:GetZoomedWidth()
 	local tlChar1 = self:getGlyphRect(1) -- top left vertex of first char in text
 	local tlCharIndex = self:getGlyphRect(index) -- top left of char at text
+	if tlChar1 == nil or tlCharIndex == nil then return overallWidth end
 	-- the [1] index is the x coordinate of the vertex
 
 	local theX = tlCharIndex[1] - tlChar1[1]
@@ -118,7 +120,9 @@ local function getXPositionInText(self, index)
 end
 
 local function getWidthOfChar(self, index)
+	if self == nil then return 0 end
 	local tl, bl, tr, br = self:getGlyphRect(index)
+	if tr == nil or bl == nil then return 0 end
 	local glyphWidth = tr[1] - bl[1]
 
 	return glyphWidth / (self:GetZoom() * 10) -- im not really sure why this works
@@ -534,6 +538,10 @@ t[#t+1] = Def.ActorFrame {
 		UpdateCursorDisplayCommand = function(self)
 			local pos = 11
 			local txt = self:GetParent():GetChild("InputText")
+			if txt == nil then
+				self:x(pos)
+				return
+			end
 			if textCursorPos ~= #hexEntryString + 1 then -- if the cursor is under an actual char
 				local glyphWidth = getWidthOfChar(txt, textCursorPos) - 1
 				self:zoomto(glyphWidth, 2)

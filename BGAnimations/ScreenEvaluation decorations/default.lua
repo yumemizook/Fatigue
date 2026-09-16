@@ -77,6 +77,17 @@ local frameWidth = SCREEN_CENTER_X - 120
 -- custom windows are meant to be used as a thing you occasionally check, not the primary way to play the game
 local usingCustomWindows = false
 
+-- Keep the displayed grade in sync with the judge currently selected on the
+-- evaluation screen.  score:GetWifeGrade() is the grade stored on the
+-- original score and does not change when the replay is rescored.
+local function gradeFromWifePercent(percent)
+	-- Use the theme's authoritative Wife grade thresholds, including the
+	-- lower tiers and the user's mid-grade preference.  The old local table
+	-- skipped three tiers, which made the displayed grade too high.
+	if percent < 50 then return "Grade_Failed" end
+	return getWifeGradeTier(percent)
+end
+
 --ScoreBoard
 local judges = {
 	"TapNoteScore_W1",
@@ -447,7 +458,7 @@ local function scoreBoard(pn, position)
 					self:diffuse(getGradeColor(score:GetWifeGrade()))
 					-- 2 billion should be the last noterow always. just interested in the final score.
 					local wife = lastSnapshot:GetWifePercent() * 100
-					if wife > 99 then
+					if wife >= 99.9 then
 						self:settextf(
 							"%05.4f%% (%s)",
 							notShit.floor(wife, 4), getCurrentCustomWindowConfigName()
@@ -641,7 +652,12 @@ local function scoreBoard(pn, position)
 				end,
 				SetCommand = function(self)
 					if not score then return end
-					local ok, grade = pcall(function() return score:GetWifeGrade() end)
+					local ok, grade = pcall(function()
+						if usingCustomWindows then
+							return score:GetWifeGrade()
+						end
+						return gradeFromWifePercent(getRescoredWife3Judge(3, judge, getRescoreElements(score)))
+					end)
 					if ok and grade then
 						self:settext(getGradeStrings(grade))
 						self:diffuse(getGradeColor(grade))
@@ -652,22 +668,7 @@ local function scoreBoard(pn, position)
 					if params.Name == "PrevJudge" or params.Name == "NextJudge" or params.Name == "ResetJudge" then
 						local rescoretable = getRescoreElements(score)
 						local rescorepercent = getRescoredWife3Judge(3, judge, rescoretable)
-						-- Map rescored percentage to grade
-						local grade = "Grade_Failed"
-						if rescorepercent >= 99.97 then grade = "Grade_Tier01"
-						elseif rescorepercent >= 99.93 then grade = "Grade_Tier02"
-						elseif rescorepercent >= 99.80 then grade = "Grade_Tier03"
-						elseif rescorepercent >= 99.60 then grade = "Grade_Tier04"
-						elseif rescorepercent >= 99.00 then grade = "Grade_Tier05"
-						elseif rescorepercent >= 98.00 then grade = "Grade_Tier06"
-						elseif rescorepercent >= 96.50 then grade = "Grade_Tier07"
-						elseif rescorepercent >= 93.00 then grade = "Grade_Tier08"
-						elseif rescorepercent >= 90.00 then grade = "Grade_Tier09"
-						elseif rescorepercent >= 85.00 then grade = "Grade_Tier10"
-						elseif rescorepercent >= 80.00 then grade = "Grade_Tier11"
-						elseif rescorepercent >= 70.00 then grade = "Grade_Tier12"
-						elseif rescorepercent >= 60.00 then grade = "Grade_Tier13"
-						end
+						local grade = gradeFromWifePercent(rescorepercent)
 						self:settext(getGradeStrings(grade))
 						self:diffuse(getGradeColor(grade))
 					end
@@ -1041,7 +1042,7 @@ local function scoreBoard(pn, position)
 					local ok, result = pcall(function()
 						local rescoretable = getRescoreElements(score)
 						-- getRescoredWife3Judge returns the percentage out of 100
-						local rescorepercent = getRescoredWife3Judge(3, judge2, rescoretable)
+						local rescorepercent = getRescoredWife3Judge(3, judge, rescoretable)
 						-- DP is that percent of max DP
 						return rescorepercent / 100 * (notes * 2)
 					end)
@@ -1052,7 +1053,15 @@ local function scoreBoard(pn, position)
 						self:settext("")
 					end
 					self:diffuse(color("#FFFFFF")) 
-				end  
+				end,
+				ForceWindowMessageCommand = function(self)
+					self:queuecommand("Set")
+				end,
+				CodeMessageCommand = function(self, params)
+					if not usingCustomWindows and (params.Name == "PrevJudge" or params.Name == "NextJudge" or params.Name == "ResetJudge") then
+						self:queuecommand("Set")
+					end
+				end
 					},
 			LoadFont("Common Large") .. {
 				Name = "DPScorelabel",
@@ -1086,14 +1095,23 @@ local function scoreBoard(pn, position)
 				ScoreChangedMessageCommand = function(self)
 					self:queuecommand("Set")
 				end,
+				ForceWindowMessageCommand = function(self)
+					self:queuecommand("Set")
+				end,
+				CodeMessageCommand = function(self, params)
+					if not usingCustomWindows and (params.Name == "PrevJudge" or params.Name == "NextJudge" or params.Name == "ResetJudge") then
+						self:queuecommand("Set")
+					end
+				end,
 				SetCommand = function(self)
+					if not score then self:settext("") return end
 					local dpw1 = 2
 					local dpw2 = 2
 					local dpw3 = 1
 					local dpw4 = 0
 					local dpw5 = -4
 					local dpmiss = -8
-					local dpscore = dpw1*score:GetTapNoteScore("TapNoteScore_W1")+dpw2*score:GetTapNoteScore("TapNoteScore_W2")+dpw3*score:GetTapNoteScore("TapNoteScore_W3")+dpw4*score:GetTapNoteScore("TapNoteScore_W4")+dpw5*score:GetTapNoteScore("TapNoteScore_W5")+dpmiss*score:GetTapNoteScore("TapNoteScore_Miss")
+					local dpscore = dpw1*getRescoredJudge(dvt, judge, 1)+dpw2*getRescoredJudge(dvt, judge, 2)+dpw3*getRescoredJudge(dvt, judge, 3)+dpw4*getRescoredJudge(dvt, judge, 4)+dpw5*getRescoredJudge(dvt, judge, 5)+dpmiss*getRescoredJudge(dvt, judge, 6)
 					self:settextf("%s",dpscore)
 						if dpscore == notes *2 then
 							self:diffuseshift()

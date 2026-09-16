@@ -73,6 +73,28 @@ local function clampJudge()
 end
 clampJudge()
 
+local function handScore(hand)
+	local columns = GAMESTATE:GetCurrentStyle():ColumnsPerPlayer()
+	local split = columns / 2
+	local offsets = {}
+	for i = 1, #nrt do
+		local column = ctt[i]
+		if column ~= nil and ((hand == "L" and column < split) or (hand == "R" and column >= split)) then
+			if dvt[i] ~= nil then offsets[#offsets + 1] = dvt[i] end
+		end
+	end
+	if #offsets == 0 then return nil end
+	local rescoretable = {
+		dvt = offsets,
+		totalTaps = #offsets,
+		totalHolds = 0,
+		holdsHit = 0,
+		holdsMissed = 0,
+		minesHit = 0,
+	}
+	return getRescoredWife3Judge(3, judge, rescoretable)
+end
+
 local function scaleToJudge(scale)
 	scale = notShit.round(scale, 2)
 	local scales = ms.JudgeScalers
@@ -571,6 +593,24 @@ o[#o + 1] = LoadFont("Common Normal") .. {
 			self:settext("")
 		end
 	end
+}
+
+-- Per-hand DP display beneath the plot.
+o[#o + 1] = LoadFont("Common Normal") .. {
+	Name = "HandScore",
+	InitCommand = function(self)
+		self:xy(0, plotHeight / 2 + 13):zoom(textzoom):halign(0.5):valign(0)
+	end,
+	JudgeDisplayChangedMessageCommand = function(self)
+		local leftScore = handScore("L")
+		local rightScore = handScore("R")
+		if leftScore and rightScore then
+			local format = (leftScore >= 99.9 or rightScore >= 99.9) and "L: %.4f%%    R: %.4f%%" or "L: %.2f%%    R: %.2f%%"
+			self:settextf(format, leftScore, rightScore)
+		else
+			self:settext("")
+		end
+	end,
 }
 
 -- Early/Late markers

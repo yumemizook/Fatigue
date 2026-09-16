@@ -1,7 +1,16 @@
 local top
 
 local initpacklist = PackList:new()
-local packlist = initpacklist:GetPackTable()
+-- GetPackTable is not exposed by some Etterna builds.  Keep the download
+-- screen loadable in those builds; the list will simply remain empty.
+local function getPackTable()
+	if initpacklist and initpacklist.GetPackTable then
+		return initpacklist:GetPackTable() or {}
+	end
+	return {}
+end
+
+local packlist = getPackTable()
 
 -- make lookup table for installed packs
 local installedPacks = {}
@@ -59,7 +68,7 @@ local function sortPacks()
 		rawsort = true
 	end
 	if not rawsort then
-		packlist = initpacklist:GetPackTable()
+		packlist = getPackTable()
 	end
 end
 
@@ -81,7 +90,7 @@ local function updateFilter()
 	initpacklist:FilterAndSearch(
 		tostring(curInput), 0, 0, 0, 0
 	)
-	packlist = initpacklist:GetPackTable()
+	packlist = getPackTable()
 	maxPages = math.ceil(#packlist/maxItems)
 	MESSAGEMAN:Broadcast("UpdateList")
 end
@@ -248,7 +257,7 @@ local function packInfo()
 			initpacklist:FilterAndSearch(
 					"", 0, 0, 0, 0
 				)
-			packlist = initpacklist:GetPackTable()
+			packlist = getPackTable()
 			maxPages = math.ceil(#packlist/maxItems)
 			curInput = ""
 			MESSAGEMAN:Broadcast("UpdateList")
@@ -323,7 +332,7 @@ local function packInfo()
 			end,
 			MouseDownCommand = function(self)
 				initpacklist:SetFromCoreBundle(bundlenames[bundleIndex]:lower())
-				packlist = initpacklist:GetPackTable()
+				packlist = getPackTable()
 				self:finishtweening()
 				self:diffusealpha(0.4)
 				self:smooth(0.3)
@@ -361,14 +370,14 @@ local function packInfo()
 			SetCommand = function(self)
 				-- World's laziest code
 				initpacklist:SetFromCoreBundle(bundlenames[bundleIndex]:lower())
-				packlist = initpacklist:GetPackTable()
+				packlist = getPackTable()
 				local msd = packlist.AveragePackDifficulty
 				self:settextf("%5.2f",msd)
 				self:diffuse(getMSDColor(msd))
 				initpacklist:FilterAndSearch(
 					"", 0, 0, 0, 0
 				)
-				packlist = initpacklist:GetPackTable()
+				packlist = getPackTable()
 			end
 		}
 
